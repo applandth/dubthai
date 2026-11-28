@@ -3,6 +3,7 @@
 Protocol on stdin/stdout (binary): request = uint32 frames, uint32 sample_rate, then frames*2 float32 (stereo);
 reply = frames*2 float32 = the same audio without the voices. Prints b"READY\n" once the model is loaded.
 Model: Hybrid Demucs (Meta) trained on MUSDB-HQ + extra data, shipped with torchaudio."""
+import os
 import struct
 import sys
 
@@ -15,7 +16,10 @@ from torchaudio.pipelines import HDEMUCS_HIGH_MUSDB_PLUS as BUNDLE
 def main():
     out = sys.stdout.buffer
     inp = sys.stdin.buffer
-    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    # CPU by default: ~4x faster than needed on 4 cores, and leaves the graphics card's memory to the
+    # translator + voice models (all on a 12 GB card made everything 10x slower). DUBTHAI_SEPARATE_GPU=1 for GPU.
+    dev = "cuda" if os.environ.get("DUBTHAI_SEPARATE_GPU") == "1" and torch.cuda.is_available() else "cpu"
+    torch.set_num_threads(4)
     model = BUNDLE.get_model().to(dev).eval()
     msr = BUNDLE.sample_rate  # 44100
     voc = list(model.sources).index("vocals")

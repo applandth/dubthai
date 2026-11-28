@@ -58,6 +58,12 @@ class SpeechRecognizer(threading.Thread):
         self._transcribe(np.zeros(ASR_SR, np.float32))
 
     def _transcribe(self, audio):
+        from .gpu import LOCK as GPU
+
+        with GPU:  # take turns with the translator / voice (see gpu.py)
+            return self._transcribe_now(audio)
+
+    def _transcribe_now(self, audio):
         segs, _ = self.model.transcribe(
             audio, language=self.language, beam_size=5, vad_filter=False,
             condition_on_previous_text=False, without_timestamps=True)

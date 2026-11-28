@@ -137,6 +137,8 @@ class F5TTS:
         import threading
 
         self.sr, self.fallback = sr, fallback
+        self.voice = f"f5:{name}"  # same attributes as EdgeTTS
+        self.voices = [self.voice]
         self.ref = os.path.join(VOICES_DIR, name + ".wav")
         self.ref_text = open(os.path.join(VOICES_DIR, name + ".txt"), encoding="utf-8").read().strip()
         import soundfile as sf
@@ -172,7 +174,9 @@ class F5TTS:
 
         from scipy.signal import resample_poly
 
-        with self.lock:
+        from .gpu import LOCK as GPU
+
+        with self.lock, GPU:  # take turns with the translator / Whisper (see gpu.py)
             req = {"text": text, "ref": self.ref, "ref_text": self.ref_text, "speed": round(speed, 3)}
             self.proc.stdin.write(json.dumps(req, ensure_ascii=False).encode("utf-8") + b"\n")
             self.proc.stdin.flush()
