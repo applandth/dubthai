@@ -25,36 +25,30 @@ BREAK_BEFORE = {"แต่", "ก็", "ถ้า", "เพราะ", "ว่�
                 "จนกว่า", "ทั้งที่", "ไม่งั้น", "งั้น", "พอ", "เมื่อ"}
 
 
-def respell(text, pauses=()):
-    """Spoken spelling + a short break (", ") at the word boundary nearest each place the actor paused
-    (pauses = fractions 0..1 of the line)."""
+def respell(text):
+    """Written Thai -> how it is said (whole words only)."""
     try:
         from pythainlp.tokenize import word_tokenize
 
-        words = [SAY.get(w, w) for w in word_tokenize(text, engine="newmm", keep_whitespace=True)]
+        return "".join(SAY.get(w, w) for w in word_tokenize(text, engine="newmm", keep_whitespace=True))
     except Exception:
         return text
-    if pauses:
-        total = max(1, sum(len(w.strip()) for w in words))
-        cands, n = [], 0
-        for i, w in enumerate(words[:-1]):  # a break may go after word i (i.e. before word i+1)
-            n += len(w.strip())
-            nxt = next((x for x in words[i + 1:] if x.strip()), "")
-            if not w.strip() or not nxt or nxt in NO_BREAK_BEFORE:
-                continue
-            cands.append((n / total, i, -0.08 if nxt in BREAK_BEFORE else 0.0))
-        used = set()
-        for frac in sorted(set(pauses)):
-            if not 0.08 < frac < 0.92 or not cands:
-                continue
-            pos, i, bonus = min(cands, key=lambda c: abs(c[0] - frac) + c[2])
-            if abs(pos - frac) < 0.22 and i not in used:
-                used.add(i)
-                if words[i + 1:i + 2] == [" "]:
-                    words[i + 1] = ", "
-                elif not words[i].endswith((",", " ")):
-                    words[i] += ", "
-    return "".join(words)
+
+
+def split_pauses(text):
+    """'a // b' -> [('a', 0.4), ('b', 0.0)]  ("/" = 0.2 s of silence)"""
+    import re
+
+    parts = re.split(r"\s*(/+)\s*", text or "")
+    out = []
+    for k in range(0, len(parts), 2):
+        seg = parts[k].strip()
+        pause = len(parts[k + 1]) * 0.2 if k + 1 < len(parts) else 0.0
+        if seg:
+            out.append((seg, pause))
+        elif out:
+            out[-1] = (out[-1][0], out[-1][1] + pause)
+    return out
 
 
 def main():
@@ -65,7 +59,8 @@ def main():
     import numpy as np
     from f5_tts_th.tts import TTS
 
-    tts = TTS(model="v1", hf_cache_dir=os.environ.get("DUBTHAI_F5_CACHE") or None)
+    model = os.environ.get("DUBTHAI_F5_MODEL", "v1")  # v1: most natural, v2: reads from phonemes (fewer misreads)
+    tts = TTS(model=model if model in ("v1", "v2") else "v1", hf_cache_dir=os.environ.get("DUBTHAI_F5_CACHE") or None)
     out.write(b"READY\n")
     while True:
         line = inp.readline()
@@ -80,14 +75,30 @@ def main():
 
                 random.seed(int(req["seed"]))
                 torch.manual_seed(int(req["seed"]))
-            fix = None
-            if req.get("target"):  # exact length wanted (seconds of new speech) -> total incl. the reference
+            pieces = split_pauses(req["text"]) or [(req["text"], 0.0)]
+            ref_len = None
+            if req.get("target"):
                 import soundfile as sf
 
-                fix = sf.info(req["ref"]).duration + 0.05 + float(req["target"])
-            wav = tts.infer(req["ref"], req["ref_text"], respell(req["text"], req.get("pauses") or ()), step=int(req.get("steps", 32)),
-                            speed=float(req.get("speed", 1.0)), fix_duration=fix,
-                            cfg=float(req.get("cfg", 2.0)))
+                ref_len = sf.info(req["ref"]).duration + 0.05
+            speech = max(0.3, float(req.get("target") or 0) - sum(p for _, p in pieces))
+            chars = max(1, sum(len(t.replace(" ", "")) for t, _ in pieces))
+            sr_out, chunks = 24000, []
+            for text, pause in pieces:
+                fix = None
+                if ref_len is not None:  # exact length: this piece's share of the actor's speaking time
+                    fix = ref_len + max(0.3, speech * len(text.replace(" ", "")) / chars)
+                say = respell(text) if req.get("respell", True) else text
+                w = tts.infer(req["ref"], req["ref_text"], say, step=int(req.get("steps", 32)),
+                              speed=float(req.get("speed", 1.0)), fix_duration=fix, cfg=float(req.get("cfg", 2.0)))
+                w = np.asarray(w, np.float32)
+                nz = np.flatnonzero(np.abs(w) > 0.01)  # trim the edges so the pause length is exact
+                if len(nz):
+                    w = w[max(0, nz[0] - 120): nz[-1] + 240]
+                chunks.append(w)
+                if pause > 0:
+                    chunks.append(np.zeros(int(pause * sr_out), np.float32))
+            wav = np.concatenate(chunks) if chunks else np.zeros(0, np.float32)
             wav = np.asarray(wav, np.float32)
             out.write(json.dumps({"n": int(len(wav))}).encode() + b"\n" + wav.tobytes())
         except Exception as e:

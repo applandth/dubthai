@@ -10,7 +10,7 @@ import numpy as np
 
 
 def _plain(t):
-    return re.sub(r"[\s.,!?…'\"“”‘’-]+", "", t or "").lower()
+    return re.sub(r"[\s.,!?…'\"“”‘’/-]+", "", t or "").lower()
 
 
 class VoiceJudge:
@@ -29,7 +29,8 @@ class VoiceJudge:
             # int8: ~1 GB of card memory, plenty to judge clarity
             self.model = WhisperModel("large-v3-turbo", device="cuda", compute_type="int8_float16")
 
-    def heard(self, audio, sr=48000):
+    def heard(self, audio, sr=48000, lang="same"):
+        """What Whisper hears. lang=None: detect the language (actor audio)."""
         from scipy.signal import resample_poly
 
         from .gpu import LOCK as GPU
@@ -38,7 +39,8 @@ class VoiceJudge:
         with self.lock:
             self._ensure()
             with GPU:
-                segs, _ = self.model.transcribe(x, language=self.lang, beam_size=1, vad_filter=False,
+                segs, _ = self.model.transcribe(x, language=self.lang if lang == "same" else lang, beam_size=1,
+                                                vad_filter=False,
                                                 condition_on_previous_text=False, without_timestamps=True)
                 return "".join(s.text for s in segs)
 

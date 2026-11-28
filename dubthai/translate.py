@@ -21,8 +21,8 @@ RULES = {
         "Write it exactly the way it is spoken aloud, as a dubbing artist would read it: numbers, times, money "
         "and units in Thai words (9 -> เก้า, $20 -> ยี่สิบดอลลาร์), English names and words in Thai script as "
         "they are pronounced, no symbols, abbreviations or brackets.",
-        "Put a space between phrases where a Thai speaker would naturally pause or take a breath, "
-        "like Thai subtitles do; no space inside a phrase.",
+        "Put a space between phrases like Thai subtitles do, and mark where the speaker would pause or take a "
+        "breath with ' / ' (one '/' for a short breath, '//' for a longer pause); never inside a phrase.",
         "Write it like a Thai dubbing script: short and easy to follow when heard once. Say the meaning "
         "briefly, cut filler words, repetition and details the viewer can already see.",
     ],
@@ -31,7 +31,8 @@ RULES = {
         "Use natural, everyday spoken English, not literal word-by-word English.",
         "Translate Thai idioms and slang by meaning.",
         "Keep people's names and places as they are.",
-        "Write it exactly the way it is spoken aloud: numbers and times in words, no symbols or brackets.",
+        "Write it exactly the way it is spoken aloud: numbers and times in words, no symbols or brackets. "
+        "Mark where the speaker would pause or take a breath with ' / ' (one '/' short, '//' longer).",
         "Write it like a dubbing script: short and easy to follow when heard once. Say the meaning briefly "
         "and cut filler words and repetition.",
     ],

@@ -178,3 +178,6 @@ pre#log { margin: 0; height: 100%; overflow: auto; padding: 16px 18px; font: 12.
 .toast.show { opacity: 1; transform: translateX(-50%); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.1); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
+.helpers { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); column-gap: 28px; }
+details.more { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+details.more summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 4px 0; }

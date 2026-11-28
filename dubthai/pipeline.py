@@ -23,6 +23,8 @@ def as_spoken(text):
     return spoken(text, "th" if re.search(r"[฀-๿]", text) else "en")
 
 
+from .spoken import mark_pauses, strip_marks, tidy_marks  # noqa: E402
+
 MAX_SPEEDUP = 20  # % faster than normal at most; more than that is hard to follow
 
 
@@ -45,9 +47,27 @@ class DubPipeline:
     separator = None
     _last_ref = None
 
+    # helpers that can each be switched on/off (settings): see controller.FEATURES
+    pause_marks = True  # "/" = 0.2 s pauses where the actor paused (or where the translator marked them)
+    use_speakers = True  # per-character voices
+    use_best_of = True  # several takes, keep the clearest
+    use_align = True  # subtitles: place lines on the actual speech
+    use_lookahead = True  # translator sees the next line
+    transcriber = None  # VoiceJudge: what the actor really said (reference text for copying their voice)
     speakers = None  # SpeakerBook: who is talking (see speakers.py)
     gender_voices = None  # {"male": voice, "female": voice}: Microsoft voices follow the character's gender
     eq_match = True  # shape the dub's tone toward the voice in the scene
+
+    def ref_text(self, voice, utt):
+        """What the actor actually says in this clip. The voice copier needs the words of the *audio*; a subtitle
+        can be in another language (Thai subtitles on a Korean film) or shortened."""
+        if self.transcriber is None or voice is None:
+            return utt.text
+        try:
+            heard = self.transcriber.heard(voice, lang=None).strip()
+            return heard if len(heard) >= 2 else utt.text
+        except Exception:
+            return utt.text
 
     def scene_voice(self, utt, max_wait=15.0):
         """The actor's own voice for this line (music / effects removed when the voice remover is on)."""
@@ -66,14 +86,14 @@ class DubPipeline:
             mix = mix - sep.bg.read(utt.start, n).mean(axis=1)
         return mix if float(np.abs(mix).max()) > 1e-3 else None
 
-    def _actor_voice(self, utt, text, voice=None, spk=None):
+    def _actor_voice(self, utt, text, voice=None, spk=None, ref_text=None):
         if not hasattr(self.tts, "synth_actor") or not utt.end:
             return None
         dur = utt.end - utt.start
         ref = None
         if voice is not None and 1.2 <= dur <= 9.0:
-            ref = (voice, utt.text)  # this very line: its emotion and timing
-            self._last_ref = (voice, utt.text, time.monotonic())
+            ref = (voice, ref_text or utt.text)  # this very line: its emotion and timing
+            self._last_ref = (voice, ref[1], time.monotonic())
         elif spk is not None and spk.ref is not None:
             ref = spk.ref[:2]  # short line: the best clip of the character who said it
         elif self._last_ref is not None and time.monotonic() - self._last_ref[2] < 30:
@@ -84,7 +104,7 @@ class DubPipeline:
         # (A fixed 3 takes per line made the dub fall further and further behind on busy dialogue.)
         slack = utt.start + self.delay.current - time.monotonic() - 4.0
         takes = 3 if slack > 30 else 2 if slack > 14 else 1
-        judge = self.judge if (self.judge is not None and slack > 6) else None
+        judge = self.judge if (self.judge is not None and slack > 6 and self.use_best_of) else None
         seeds = tuple(range(1, min(takes, self.best_of) + 1)) if judge else (None,)
         pauses = getattr(utt, "pauses", None)
         out = self.tts.synth_actor(text, ref[0], ref[1], max(0.6, dur), seeds=seeds, judge=judge, pauses=pauses)
@@ -116,7 +136,7 @@ class DubPipeline:
         if sum(ch.isalnum() for ch in utt.text) < 2:  # only '(Laughter)' / '♪' etc. -> nothing to say
             return
         self._add_inflight(1)
-        if not self.lookahead:
+        if not (self.lookahead and self.use_lookahead):
             self.pool.submit(self._process, utt, raw)
             return
         with self._count_lock:
@@ -145,12 +165,13 @@ class DubPipeline:
     def _process(self, utt, raw=None, after=None):
         try:
             units = [utt]
-            if self.aligner is not None and raw:
-                from .align import PAD_AFTER
+            if self.aligner is not None and raw and self.use_align:
+                from .align import PAD_AFTER, guess_seconds
 
                 ring = self.aligner.ring  # wait until the audio just after the subtitle has been captured
-                deadline = time.monotonic() + 3
-                while (ring.latest_time() or 0) < (utt.end or 0) + PAD_AFTER and time.monotonic() < deadline:
+                end = utt.end if utt.end is not None else utt.start + guess_seconds(raw)
+                deadline = time.monotonic() + 10
+                while (ring.latest_time() or 0) < end + PAD_AFTER and time.monotonic() < deadline:
                     time.sleep(0.05)
                 units = self.aligner.align(utt, raw)
             for i, u in enumerate(units):
@@ -164,19 +185,29 @@ class DubPipeline:
         finally:
             self._add_inflight(-1)
 
+    def _marks(self, text, utt):
+        if not self.pause_marks:
+            return strip_marks(text)
+        pauses = getattr(utt, "pauses", None)
+        if pauses:  # the actor's real pauses win over the translator's guesses
+            return mark_pauses(text, pauses, "th" if re.search(r"[฀-๿]", text) else "en")
+        return tidy_marks(text)  # translator's marks: only inside the line
+
     def _process_one(self, utt, after=None):
         try:
             t_a = time.monotonic()
             slot = (utt.end - utt.start + 0.25) if utt.end else None
             # dubbing-script style: the translator knows how long the actor speaks and keeps the line short
             th = self.translator(utt.text, seconds=slot, after=after) if self.translator else utt.text
-            th = as_spoken(th)  # numbers / times / symbols -> words the voice should actually say
+            th = self._marks(as_spoken(th), utt)  # numbers/times -> words; "/" where the actor paused
             voice_info, meta, shortened = "", None, False
             # wait for the voice-only audio only while there is time to spare before this line is heard
             slack = utt.start + self.delay.current - time.monotonic()
             voice = (self.scene_voice(utt, max_wait=max(0.0, min(15.0, slack - 25.0)))
                      if (self.actor_voice or self.speakers or self.eq_match) else None)
-            spk = self.speakers.identify(voice, utt.text) if (self.speakers is not None and voice is not None) else None
+            heard = self.ref_text(voice, utt) if (self.actor_voice and voice is not None) else utt.text
+            spk = (self.speakers.identify(voice, heard)
+                   if (self.speakers is not None and self.use_speakers and voice is not None) else None)
             vlist = None  # Microsoft voices: a man's or a woman's voice to match the character
             if spk is not None and self.gender_voices and spk.f0:
                 vlist = [self.gender_voices["male" if spk.male else "female"]]
@@ -186,18 +217,18 @@ class DubPipeline:
             def length(text, a):
                 return estimate(text) if estimate else len(a) / self.tts.sr
 
-            if slot and (estimate or len(audio)) and length(th, audio) > slot * 1.25                     and hasattr(self.translator, "shorten"):
+            if slot and (estimate or len(audio)) and length(th, audio) > slot * 1.25 and                     hasattr(self.translator, "shorten"):
                 # still too long to say calmly -> ask for a shorter line rather than speaking very fast
                 th2 = self.translator.shorten(utt.text, th, slot, after)
-                th2 = as_spoken(th2) if th2 else th2
+                th2 = self._marks(as_spoken(th2), utt) if th2 else th2
                 if th2 and len(th2) < len(th):
                     th, shortened = th2, True
                     audio = None if estimate else self.tts.synth(th, voices=vlist)
             t_b = time.monotonic()
-            actor = self._actor_voice(utt, th, voice, spk) if self.actor_voice else None
-            if actor is not None:
+            actor = self._actor_voice(utt, th, voice, spk, heard) if self.actor_voice else None
+            if actor is not None and len(actor):
                 audio, voice_info = actor, ", เสียงตามอารมณ์นักแสดง"
-            elif audio is None or (slot and len(audio) and length(th, audio) > slot * 1.08):
+            elif audio is None or not len(audio) or (slot and length(th, audio) > slot * 1.08):
                 audio = self.tts.synth_fit(th, slot, max_rate=MAX_SPEEDUP,  # a little faster, never rushed
                                            pauses=getattr(utt, "pauses", None), voices=vlist)
             if len(audio) == 0:
@@ -221,7 +252,7 @@ class DubPipeline:
             ready = time.monotonic()
             latency = ready - utt.start
             self.delay.report_latency(latency)
-            self.mixer.add_clip(utt.start, audio, th, utt.text, meta=meta)
+            self.mixer.add_clip(utt.start, audio, strip_marks(th), utt.text, meta=meta)
             dur = f"{utt.end - utt.start:.1f}s" if utt.end else "?"
             self.log(f"[{utt.lang.upper()} {dur}] {utt.text}\n   -> {th}{'  (ย่อให้พูดทัน)' if shortened else ''}\n   ความหน่วง {latency:.2f}s "
                      f"(รู้ข้อความ {utt.detected_at - utt.start:.2f}s, แปล {t_b - t_a:.2f}s, "

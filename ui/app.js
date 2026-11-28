@@ -19,6 +19,17 @@ const TOGGLES = [
   ["remove_voice", "ตัดเสียงพูดในหนังออก", "เหลือแต่เพลงและเสียงประกอบ เสียงพากย์ไม่ซ้อนนักแสดง"],
   ["timbre", "ก๊อปเนื้อเสียงนักแสดง (ทดลอง)", "เฉพาะเสียง Microsoft"],
 ];
+// each helper can be switched on/off to compare (saved in profiles; applies live)
+const HELPERS = [
+  ["pause_marks", "เว้นจังหวะตามนักแสดง", "หยุดตรงที่นักแสดงหยุดจริง (/ = 0.2 วินาที)"],
+  ["pronounce", "อ่านแบบภาษาพูด", "ฉัน → ชั้น, ไหม → มั้ย, เขา → เค้า (เสียงคนจริง)"],
+  ["speakers", "แยกเสียงตามตัวละคร", "จำว่าใครพูด เปลี่ยนคนพูดก็เปลี่ยนเสียงทันที"],
+  ["align", "วางเสียงตามจังหวะพูดจริง", "โหมดซับ: เริ่ม-หยุดตามเสียงนักแสดง แยกซับที่มีหลายคน"],
+  ["eq", "กลมกลืนกับฉาก", "ปรับย่านเสียงให้เข้ากับเสียงในหนัง ลดเสียงแหลมของ AI"],
+  ["best_of", "อัดหลายรอบ เลือกที่ชัดที่สุด", "ใช้เวลาว่างจากบัฟเฟอร์ ให้ AI ฟังเลือก"],
+  ["lookahead", "ดูประโยคถัดไปก่อนแปล", "บริบทต่อเนื่อง แปลเป็นเรื่องเดียวกัน"],
+];
+const F5MODELS = [["v1", "V1 ธรรมชาติที่สุด"], ["v2", "V2 อ่านผิดน้อย"]];
 const BUFFERS = [[0, "ไม่รอ"], [60, "1 นาที"], [120, "2 นาที"], [300, "5 นาที"]];
 const LAYOUTS = [["emu", "จอรวมในหน้าต่างนี้"], ["separate", "จอดูหนังแยก"]];
 const QUALITY = [["high", "คุณภาพสูงสุด"], ["fast", "เร็ว (ดีเลย์น้อย)"]];
@@ -101,10 +112,10 @@ function sliderHTML(key, label, min, max, step, unit, hint) {
 }
 function buildControls() {
   $$("[data-sliders]").forEach((box) => { box.innerHTML = SLIDERS.map((s) => sliderHTML(...s)).join(""); });
-  $$("[data-toggles]").forEach((box) => {
-    box.innerHTML = TOGGLES.map(([k, l, h]) => `<label class="switch-row"><span><b>${l}</b><small>${h}</small></span>
-      <input type="checkbox" class="switch" data-key="${k}"></label>`).join("");
-  });
+  const sw = ([k, l, h]) => `<label class="switch-row"><span><b>${l}</b><small>${h}</small></span>
+      <input type="checkbox" class="switch" data-key="${k}"></label>`;
+  $$("[data-toggles]").forEach((box) => { box.innerHTML = TOGGLES.map(sw).join(""); });
+  $$("[data-helpers]").forEach((box) => { box.innerHTML = HELPERS.map(sw).join(""); });
   $$('input[type=range][data-key]').forEach((el) => {
     let timer = null;
     el.addEventListener("input", () => {
@@ -143,6 +154,7 @@ async function renderProfiles(list) {
 function renderAll() {
   if (document.activeElement !== $("url")) $("url").value = S.url || "";
   renderSites(); renderPresets(); renderVoices(); paintSliders();
+  seg("f5Seg", F5MODELS, "f5_model");
   seg("bufferSeg", BUFFERS, "buffer"); seg("layoutSeg", LAYOUTS, "layout"); seg("qualitySeg", QUALITY, "quality");
   $("fullscreen").checked = !!S.fullscreen;
 }

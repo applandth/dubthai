@@ -95,6 +95,7 @@
             <h4>ปรับเสียงพากย์ <span class="muted">ได้ยินผลทันที</span></h4>
             <div class="sliders compact" data-sliders></div>
             <div class="toggles compact" data-toggles></div>
+            <details class="more"><summary>ตัวช่วยให้เป็นธรรมชาติ</summary><div class="toggles compact" data-helpers></div></details>
           </div>
           <button class="danger wide" id="stopBtn">■ หยุดพากย์</button>
           <p class="keys">Space หยุด/เล่น • ดับเบิลคลิก เต็มจอ • Esc ออก • N เปลี่ยนเรื่อง</p>
@@ -112,11 +113,18 @@
           <div class="sliders" data-sliders></div>
         </div>
         <div class="card">
-          <h3>ตัวช่วยให้เหมือนจริง</h3>
+          <h3>เสียงและอารมณ์</h3>
           <div class="toggles" data-toggles></div>
+          <h4 style="margin-top:12px">รุ่นเสียงคนจริง (F5)</h4>
+          <div class="seg" id="f5Seg"></div>
+          <p class="muted small">เปลี่ยนรุ่นมีผลตอนเริ่มพากย์ครั้งถัดไป</p>
           <p class="muted small">เพิ่มเสียงคนจริงของคุณเอง: ใส่ <code>ชื่อ.wav</code> (พูดไทย 2-8 วินาที) กับ <code>ชื่อ.txt</code>
             (ข้อความที่พูด) ในโฟลเดอร์ voices <button class="link" id="voicesFolder">เปิดโฟลเดอร์</button></p>
         </div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h3>ตัวช่วยให้เป็นธรรมชาติ <span class="muted small">เปิด/ปิดทีละอย่างเพื่อลองเทียบ มีผลทันทีระหว่างดู และเก็บในชุดการตั้งค่า</span></h3>
+        <div class="toggles helpers" data-helpers></div>
       </div>
     </section>
 

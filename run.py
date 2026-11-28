@@ -105,6 +105,10 @@ def parse():
     ap.add_argument("--min-delay", type=float, default=1.5)
     ap.add_argument("--max-delay", type=float, default=30.0,
                     help="auto delay never goes above this (raise it if the PC is busy, e.g. a game is running)")
+    ap.add_argument("--features", default="",
+                    help="helpers on/off, e.g. 'pause_marks=1,pronounce=1,eq=1,speakers=1,best_of=1,align=1,lookahead=1'")
+    ap.add_argument("--f5-model", choices=["v1", "v2"], default="v1",
+                    help="F5 voice: v1 = most natural, v2 = reads from phonemes (fewer misreadings)")
     ap.add_argument("--auto-gender", action="store_true",
                     help="Microsoft voices: a man's or woman's voice to match each character")
     ap.add_argument("--actor-voice", action="store_true",
@@ -329,7 +333,7 @@ def run_app(args, res):
 
         print("[init] step 2/4 โหลดเสียงพากย์ธรรมชาติ (F5-TTS) ครั้งแรกอาจใช้ 1 นาที...", flush=True)
         try:
-            tts = F5TTS(args.voice[3:], SR, fallback=EdgeTTS(VOICES["th"], SR, lang="th"))
+            tts = F5TTS(args.voice[3:], SR, fallback=EdgeTTS(VOICES["th"], SR, lang="th"), model=args.f5_model)
             res["tts"] = tts
         except Exception as e:
             print(f"[warn] เปิดเสียง F5 ไม่ได้ ({e}) - ใช้เสียง Edge แทน", flush=True)
@@ -377,17 +381,48 @@ def run_app(args, res):
     # who is talking: each character keeps their own voice; a clear change of voice switches at once
     pipeline.speakers = SpeakerBook(lambda x: matcher.speaker_embedding(x) if matcher is not None else None, SR)
     res["speakers"] = pipeline.speakers
+
+    def set_feature(name, on):
+        """Switch one helper on/off (at start and live from the app)."""
+        on = bool(on)
+        if name == "pause_marks":
+            pipeline.pause_marks = on
+        elif name == "pronounce":
+            tts.respell = on  # F5: written Thai -> as spoken
+        elif name == "eq":
+            pipeline.eq_match = on
+        elif name == "speakers":
+            pipeline.use_speakers = on
+            if not on and pipeline.gender_voices is not None:
+                pass  # gender voices need speakers; they simply stop switching
+        elif name == "best_of":
+            pipeline.use_best_of = on
+        elif name == "align":
+            pipeline.use_align = on
+        elif name == "lookahead":
+            pipeline.use_lookahead = on
+
+    res["set_feature"] = set_feature
+    for item in filter(None, args.features.split(",")):
+        k, _, v = item.partition("=")
+        set_feature(k.strip(), v.strip() not in ("0", "false", ""))
     if args.auto_gender and not hasattr(tts, "synth_actor"):
         pipeline.gender_voices = {"th": {"male": "th-TH-NiwatNeural", "female": "th-TH-PremwadeeNeural"},
                                   "en": {"male": "en-US-GuyNeural", "female": "en-US-JennyNeural"}}[args.out_lang]
     if args.buffer and not args.fast:  # time to spare: each line waits up to 4 s for the next one (context)
         pipeline.lookahead = 4.0
     pipeline.actor_voice = bool(args.actor_voice) and hasattr(tts, "synth_actor")
+    if pipeline.actor_voice and args.source == "ocr":
+        from dubthai.judge import VoiceJudge
+
+        # subtitles may be in another language than the audio (Thai subs on a Korean film) or shortened:
+        # the voice copier gets the words actually spoken, heard by Whisper
+        pipeline.transcriber = VoiceJudge(lang=args.out_lang)
     if pipeline.actor_voice and args.buffer and not args.fast:
         from dubthai.judge import VoiceJudge
 
         pipeline.best_of = 3  # buffer = time to spare: 3 takes per line, keep the clearest
-        pipeline.judge = VoiceJudge(lang=args.out_lang)
+        pipeline.judge = pipeline.transcriber or VoiceJudge(lang=args.out_lang)  # one Whisper for both
     if pipeline.actor_voice:
         print("[init] เสียงพากย์ตามอารมณ์นักแสดง: เปิด (F5 ใช้เสียงนักแสดงแต่ละประโยคเป็นต้นแบบ)", flush=True)
     if args.source == "ocr":  # subtitles: put each line where the character really speaks
@@ -572,6 +607,10 @@ def run_app(args, res):
                     return
                 if parts[0] == "viewport" and len(parts) == 5:  # where the movie goes inside the app window
                     res["viewport"] = tuple(int(float(v)) for v in parts[1:])
+                    continue
+                if parts[0] == "feature" and len(parts) == 3 and res.get("set_feature"):
+                    res["set_feature"](parts[1], parts[2] not in ("0", "false"))
+                    print(f"[control] feature {parts[1]} = {parts[2]}", flush=True)
                     continue
                 if parts[0] == "newtitle":
                     new_title()

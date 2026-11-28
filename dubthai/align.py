@@ -16,6 +16,11 @@ MIN_GAP = 0.3  # s of silence that separates two speakers / sentences
 PAUSE_MIN = 0.22  # s: a breath / pause inside a line that the dub should keep
 
 
+def guess_seconds(text):
+    """How long a subtitle line is probably spoken (only used when the subtitle's end isn't known)."""
+    return min(8.0, max(1.0, len(text or "") / 13.0)) + 0.4
+
+
 def split_parts(raw):
     """'- Where were you? - Out.' -> ['Where were you?', 'Out.']; else sentences if there are several."""
     t = re.sub(r"\s+", " ", raw).strip()
@@ -51,7 +56,9 @@ class SpeechAligner:
 
     def align(self, utt, raw):
         """-> list of utterances (usually one) with start/end moved onto the actual speech."""
-        if utt.end is None or utt.end - utt.start < 0.2:
+        if utt.end is None:  # subtitle read from the picture: its end is unknown -> guess, then listen
+            utt = replace(utt, end=utt.start + guess_seconds(raw))
+        if utt.end - utt.start < 0.2:
             return [utt]
         try:
             segs = self._speech(utt.start - PAD_BEFORE, utt.end + PAD_AFTER)
@@ -75,7 +82,7 @@ class SpeechAligner:
     def _with_pauses(u, segs):
         """Where the actor paused inside this line, as fractions of its length (the dub pauses there too)."""
         length = max(1e-3, u.end - u.start)
-        u.pauses = [round(((a[1] + b[0]) / 2 - u.start) / length, 3)
+        u.pauses = [(round(((a[1] + b[0]) / 2 - u.start) / length, 3), round(b[0] - a[1], 2))  # (where, seconds)
                     for a, b in zip(segs, segs[1:])
                     if b[0] - a[1] >= PAUSE_MIN and u.start < a[1] and b[0] < u.end]
         return u

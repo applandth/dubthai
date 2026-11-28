@@ -94,6 +94,14 @@ class EdgeTTS:
     def synth(self, text, rate=0, pitch=0, voices=None, pauses=None):
         if not any(ch.isalnum() for ch in text):
             return np.zeros(0, np.float32)
+        if "/" in text:  # pause marks: say each piece, exact silence between ("/" = 0.2 s)
+            from .spoken import split_pauses
+
+            out = []
+            for piece, gap in split_pauses(text):
+                a = self.synth(piece, rate, pitch, voices)
+                out += [a, np.zeros(int(gap * self.sr), np.float32)]
+            return np.concatenate(out) if out else np.zeros(0, np.float32)
         try:
             data = self._bytes(text, rate, pitch, voices)
         except Exception as e:
@@ -134,10 +142,11 @@ class F5TTS:
     MODEL_SR = 24000
     steps, cfg = 32, 2.0  # diffusion steps (more = cleaner) / how strictly it follows the text (more = clearer)
 
-    def __init__(self, name, sr=48000, fallback=None):
+    def __init__(self, name, sr=48000, fallback=None, model="v1", respell=True):
         import threading
 
         self.sr, self.fallback = sr, fallback
+        self.model, self.respell = model, respell  # respell: written Thai -> as spoken (ฉัน -> ชั้น)
         self.voice = f"f5:{name}"  # same attributes as EdgeTTS
         self.voices = [self.voice]
         self.ref = os.path.join(VOICES_DIR, name + ".wav")
@@ -155,7 +164,7 @@ class F5TTS:
         import subprocess
 
         here = os.path.dirname(os.path.abspath(__file__))
-        env = dict(os.environ, HF_HUB_DISABLE_XET="1", PYTHONIOENCODING="utf-8",
+        env = dict(os.environ, HF_HUB_DISABLE_XET="1", PYTHONIOENCODING="utf-8", DUBTHAI_F5_MODEL=self.model,
                    DUBTHAI_F5_CACHE=os.environ.get("DUBTHAI_F5_CACHE", r"D:\hf_cache\cached_path"
                                                  if os.path.isdir("D:\\") else ""))
         self.proc = subprocess.Popen([AI_PY, "-u", os.path.join(here, "helpers", "f5_server.py")],
@@ -168,7 +177,10 @@ class F5TTS:
     def natural_seconds(self, text):
         """How long F5 will speak this at speed 1 (it copies the reference's speaking pace)."""
         # x1.25: F5 adds natural pauses at spaces / phrase ends (measured: real length 1.16-1.37x the plain ratio)
-        return 1.25 * self.ref_dur * len(text.replace(" ", "")) / self.ref_chars
+        from .spoken import pause_seconds, strip_marks
+
+        plain = strip_marks(text)
+        return 1.25 * self.ref_dur * len(plain.replace(" ", "")) / self.ref_chars + pause_seconds(text)
 
     def _f5(self, text, speed, ref=None, ref_text=None, target=None, seed=None, pauses=None):
         import json
@@ -186,7 +198,7 @@ class F5TTS:
                 req["seed"] = int(seed)
             if pauses:
                 req["pauses"] = list(pauses)
-            req["steps"], req["cfg"] = self.steps, self.cfg
+            req["steps"], req["cfg"], req["respell"] = self.steps, self.cfg, bool(self.respell)
             self.proc.stdin.write(json.dumps(req, ensure_ascii=False).encode("utf-8") + b"\n")
             self.proc.stdin.flush()
             head = json.loads(self.proc.stdout.readline() or b'{"error": "stopped"}')

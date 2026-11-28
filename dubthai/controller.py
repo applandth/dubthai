@@ -24,7 +24,10 @@ CHROME = [r"C:\Program Files\Google\Chrome\Application\chrome.exe",
 DEFAULTS = {
     "url": "https://www.netflix.com", "preset": "sub_en_th", "quality": "high", "voice": "",
     "strength": 100, "shift": 0.0, "dynamics": 70, "smooth": 50, "timbre": False, "remove_voice": True,
-    "actor_voice": True, "auto_gender": True, "duck": 20, "buffer": 120, "fullscreen": True, "layout": "emu",
+    "actor_voice": True, "auto_gender": True, "duck": 20, "f5_model": "v1",
+    # helpers that each can be switched on/off to compare (see FEATURES)
+    "pause_marks": True, "pronounce": True, "eq": True, "speakers": True, "best_of": True, "align": True,
+    "lookahead": True, "buffer": 120, "fullscreen": True, "layout": "emu",
 }
 # what the user wants, in their words -> (source, in_lang, out_lang)
 PRESETS = [
@@ -32,7 +35,8 @@ PRESETS = [
      "desc": "คำจากซับ จังหวะและอารมณ์จากเสียงนักแสดง (เปิดซับในเว็บ)", "best": True,
      "run": ("ocr", "en", "th")},
     {"id": "asr_en_th", "title": "เสียงอังกฤษ → พากย์ไทย", "desc": "ไม่มีซับ: AI ฟังเสียงพูดแล้วแปล", "run": ("asr", "en", "th")},
-    {"id": "sub_th_th", "title": "ซับไทย → อ่านออกเสียง", "desc": "มีซับไทยอยู่แล้ว อยากฟังแทนอ่าน", "run": ("ocr", "th", "th")},
+    {"id": "sub_th_th", "title": "ซับไทย → พากย์ไทย",
+     "desc": "เรื่องที่มีซับไทยแต่ไม่มีเสียงพากย์ไทย (หนังเกาหลี จีน ญี่ปุ่น ฯลฯ)", "run": ("ocr", "th", "th")},
     {"id": "sub_th_en", "title": "ซับไทย → พากย์อังกฤษ", "desc": "ฝึกภาษาจากหนังไทย", "run": ("ocr", "th", "en")},
     {"id": "asr_th_en", "title": "เสียงไทย → พากย์อังกฤษ", "desc": "หนังไทยไม่มีซับ", "run": ("asr", "th", "en")},
 ]
@@ -65,6 +69,9 @@ LIVE = {"strength": ("strength", lambda v: v / 100), "smooth": ("smooth", lambda
         "shift": ("shift", float), "dynamics": ("dynamics", lambda v: v / 100), "duck": ("duck", lambda v: v / 100),
         "timbre": ("timbre", lambda v: int(bool(v))), "remove_voice": ("removevoice", lambda v: int(bool(v))),
         "actor_voice": ("actorvoice", lambda v: int(bool(v)))}
+# setting -> engine helper name (switchable live with "feature <name> 0/1")
+FEATURES = {"pause_marks": "pause_marks", "pronounce": "pronounce", "eq": "eq", "speakers": "speakers",
+            "best_of": "best_of", "align": "align", "lookahead": "lookahead"}
 NOISE = re.compile(r"Loading weights|it/s\]|UserWarning|warnings\.warn|return_complex|WeightNorm|^\s*$")
 
 
@@ -135,6 +142,8 @@ class Controller:
                     if k in LIVE and self.running():
                         name, conv = LIVE[k]
                         self.send(f"set {name} {conv(v)}")
+                    elif k in FEATURES and self.running():
+                        self.send(f"feature {FEATURES[k]} {int(bool(v))}")
             if "preset" in changes and self.s.get("voice") and \
                     self.s["voice"] not in [v["id"] for v in self.voices()]:
                 self.s["voice"] = ""  # that voice speaks the other language
@@ -211,6 +220,9 @@ class Controller:
                 args.append("--actor-voice")
             if c.get("auto_gender"):
                 args.append("--auto-gender")
+            args += ["--features", ",".join(f"{FEATURES[k]}={int(bool(c.get(k, True)))}" for k in FEATURES)]
+            if c.get("f5_model") in ("v1", "v2"):
+                args += ["--f5-model", c["f5_model"]]
             self.embedded = mode == "app" and c["layout"] == "emu" and self.embed_hwnd
             if self.embedded:
                 args += ["--embed", str(self.embed_hwnd)]

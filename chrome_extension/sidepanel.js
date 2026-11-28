@@ -2,7 +2,7 @@
 const PRESETS = [
   ["sub_en_th", "ซับ + เสียงอังกฤษ → พากย์ไทย (แนะนำ)"],
   ["asr_en_th", "เสียงอังกฤษ → พากย์ไทย (ไม่มีซับ)"],
-  ["sub_th_th", "ซับไทย → อ่านออกเสียงไทย"],
+  ["sub_th_th", "ซับไทย → พากย์ไทย (เรื่องที่ไม่มีเสียงพากย์ไทย)"],
   ["sub_th_en", "ซับไทย → พากย์อังกฤษ"],
   ["asr_th_en", "เสียงไทย → พากย์อังกฤษ"],
 ];
@@ -13,7 +13,15 @@ const VOICES = {
        ["en-US-AvaNeural", "Ava (หญิง)"], ["en-US-AndrewNeural", "Andrew (ชาย)"]],
 };
 const $ = (id) => document.getElementById(id);
-let settings = { strength: 100, smooth: 50, shift: 0, dynamics: 70, duck: 20, timbre: false, remove_voice: true, actor_voice: true,
+const HELPERS = [
+  ["pause_marks", "เว้นจังหวะตามนักแสดง"], ["pronounce", "อ่านแบบภาษาพูด (ฉัน → ชั้น)"],
+  ["speakers", "แยกเสียงตามตัวละคร"], ["align", "วางเสียงตามจังหวะพูดจริง"], ["eq", "กลมกลืนกับฉาก"],
+  ["best_of", "อัดหลายรอบ เลือกที่ชัดที่สุด"], ["lookahead", "ดูประโยคถัดไปก่อนแปล"],
+  ["auto_gender", "เสียงชาย/หญิงตามตัวละคร (Microsoft)"],
+];
+let settings = { strength: 100, smooth: 50, shift: 0, dynamics: 70, duck: 20, timbre: false, remove_voice: true, actor_voice: true, f5_model: "v1",
+                 pause_marks: true, pronounce: true, speakers: true, align: true, eq: true, best_of: true,
+                 lookahead: true, auto_gender: true,
                  preset: "sub_en_th", buffer: 120, voice: "" };
 let running = false;
 let paused = false;
@@ -57,6 +65,19 @@ async function init() {
   $("buffer").value = String(settings.buffer);
   fillVoices();
   $("timbre").checked = !!settings.timbre;
+  $("helpers").innerHTML = HELPERS.map(([k, l]) =>
+    `<label class="check"><input type="checkbox" data-helper="${k}"> ${l}</label>`).join("");
+  document.querySelectorAll("[data-helper]").forEach((el) => {
+    el.checked = settings[el.dataset.helper] !== false;
+    el.addEventListener("change", () => {
+      settings[el.dataset.helper] = el.checked; save();
+      agent("/settings", "POST", { [el.dataset.helper]: el.checked });  // applies live while dubbing
+    });
+  });
+  $("f5model").value = settings.f5_model || "v1";
+  $("f5model").addEventListener("change", () => {
+    settings.f5_model = $("f5model").value; save(); agent("/settings", "POST", { f5_model: settings.f5_model });
+  });
   $("actorVoice").checked = settings.actor_voice !== false;
   $("actorVoice").addEventListener("change", () => {
     settings.actor_voice = $("actorVoice").checked; save();
@@ -120,9 +141,12 @@ async function init() {
 let lastProfiles = "";
 
 function appSettings() {  // this panel's settings in the program's units
-  return { preset: settings.preset, buffer: settings.buffer, voice: settings.voice, strength: settings.strength,
+  const out = { preset: settings.preset, buffer: settings.buffer, voice: settings.voice, strength: settings.strength,
            smooth: settings.smooth, shift: settings.shift, dynamics: settings.dynamics, duck: settings.duck,
-           timbre: settings.timbre, remove_voice: settings.remove_voice, actor_voice: settings.actor_voice };
+           timbre: settings.timbre, remove_voice: settings.remove_voice, actor_voice: settings.actor_voice,
+           f5_model: settings.f5_model };
+  for (const [k] of HELPERS) out[k] = settings[k] !== false;
+  return out;
 }
 
 function applyAppSettings(a) {  // a profile chosen here or in the program -> show it here too
@@ -131,6 +155,8 @@ function applyAppSettings(a) {  // a profile chosen here or in the program -> sh
   $("preset").value = settings.preset; $("buffer").value = String(settings.buffer); fillVoices();
   $("timbre").checked = !!settings.timbre; $("removeVoice").checked = !!settings.remove_voice;
   $("actorVoice").checked = !!settings.actor_voice;
+  document.querySelectorAll("[data-helper]").forEach((el) => { el.checked = settings[el.dataset.helper] !== false; });
+  $("f5model").value = settings.f5_model || "v1";
   document.querySelectorAll(".slider").forEach((el) => {
     const input = el.querySelector("input"); input.value = settings[el.dataset.key]; sliderText(el, Number(input.value));
   });
