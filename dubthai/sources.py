@@ -236,7 +236,7 @@ def find_window(title_part=None, pid=None):
                     user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
                     if owner.value == pid:
                         found.append((area, hwnd, buf.value))
-                elif title_part.lower() in buf.value.lower() and "RTTLT" not in buf.value:
+                elif title_part.lower() in buf.value.lower() and "DubThai" not in buf.value:
                     found.append((area, hwnd, buf.value))
         return True
 

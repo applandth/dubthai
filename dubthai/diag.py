@@ -1,9 +1,9 @@
-"""Optional frame-flow diagnostics (set RTTLT_DIAG=1): where do pictures freeze?"""
+"""Optional frame-flow diagnostics (set DUBTHAI_DIAG=1): where do pictures freeze?"""
 import os
 import threading
 import time
 
-ENABLED = os.environ.get("RTTLT_DIAG") == "1"
+ENABLED = os.environ.get("DUBTHAI_DIAG") == "1"
 _lock = threading.Lock()
 _cap, _shown, _loop = [], [], []
 _events = []

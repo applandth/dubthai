@@ -153,7 +153,7 @@ class F5TTS:
 
         here = os.path.dirname(os.path.abspath(__file__))
         env = dict(os.environ, HF_HUB_DISABLE_XET="1", PYTHONIOENCODING="utf-8",
-                   RTTLT_F5_CACHE=os.environ.get("RTTLT_F5_CACHE", r"D:\hf_cache\cached_path"
+                   DUBTHAI_F5_CACHE=os.environ.get("DUBTHAI_F5_CACHE", r"D:\hf_cache\cached_path"
                                                  if os.path.isdir("D:\\") else ""))
         self.proc = subprocess.Popen([AI_PY, "-u", os.path.join(here, "helpers", "f5_server.py")],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,

@@ -1,4 +1,4 @@
-"""RTTLT - the app window (Thai UI).
+"""DubThai - the app window (Thai UI).
 Home: paste a link -> pick a dubbing preset -> one big Start button. Voice / advanced settings and a system
 check live in their own tabs. Starts/stops run.py, shows friendly progress & errors, remembers settings."""
 import json
@@ -73,10 +73,10 @@ def load_settings():
 
 
 def single_instance():
-    """Only one RTTLT window at a time (two would fight over the browser and the sound device)."""
+    """Only one DubThai window at a time (two would fight over the browser and the sound device)."""
     import ctypes
 
-    handle = ctypes.windll.kernel32.CreateMutexW(None, False, "RTTLT_app_single_instance")
+    handle = ctypes.windll.kernel32.CreateMutexW(None, False, "DUBTHAI_app_single_instance")
     return handle if ctypes.windll.kernel32.GetLastError() != 183 else None  # 183 = already exists
 
 
@@ -109,7 +109,7 @@ class App:
         self.started_seen = False
         self.shown_errors = set()
         self.s = load_settings()
-        root.title("RTTLT - พากย์ไทยอัตโนมัติ")
+        root.title("DubThai - พากย์ไทยอัตโนมัติ")
         root.geometry("820x760")
         root.minsize(720, 640)
         try:
@@ -127,7 +127,7 @@ class App:
         st.configure("Status.TLabel", font=(FONT, 11, "bold"))
         st.configure("Big.TButton", font=(FONT, 13, "bold"), padding=(18, 10))
         self.mode, self.engine_kv, self.snapshot = "app", {}, {}
-        from rttlt.tts import f5_voices
+        from dubthai.tts import f5_voices
 
         self.f5_list = f5_voices()
         self._build()
@@ -138,7 +138,7 @@ class App:
 
     # ======================================================================== Chrome extension link
     def _agent_server(self):
-        """Tiny local HTTP API for the RTTLT Chrome extension (side panel): state / start / stop / live settings."""
+        """Tiny local HTTP API for the DubThai Chrome extension (side panel): state / start / stop / live settings."""
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
         app = self
@@ -163,7 +163,7 @@ class App:
                 self.end_headers()
 
             def do_GET(self):
-                self._send(dict(app.snapshot, app="rttlt"))
+                self._send(dict(app.snapshot, app="dubthai"))
 
             def do_POST(self):
                 n = int(self.headers.get("Content-Length") or 0)
@@ -232,8 +232,8 @@ class App:
             "1. Chrome จะเปิดหน้า chrome://extensions ให้\n"
             "2. เปิดสวิตช์ 'Developer mode' มุมขวาบน\n"
             "3. กด 'Load unpacked' แล้วเลือกโฟลเดอร์ที่โปรแกรมเปิดให้ (chrome_extension)\n"
-            "4. กดไอคอนจิ๊กซอว์ แล้วปักหมุด 'RTTLT พากย์ไทย'\n\n"
-            "ใช้งาน: เปิดหน้าหนัง > กดไอคอน RTTLT > แผงตั้งค่าจะเปิดข้างจอ > กด 'พากย์แท็บนี้'\n"
+            "4. กดไอคอนจิ๊กซอว์ แล้วปักหมุด 'DubThai พากย์ไทย'\n\n"
+            "ใช้งาน: เปิดหน้าหนัง > กดไอคอน DubThai > แผงตั้งค่าจะเปิดข้างจอ > กด 'พากย์แท็บนี้'\n"
             "(หน้าต่างโปรแกรมนี้ต้องเปิดค้างไว้)")
         os.startfile(EXT_DIR)
         chrome = next((p for p in (r"C:\Program Files\Google\Chrome\Application\chrome.exe",
@@ -567,7 +567,7 @@ class App:
         out = self._preset()[2]
         choices = list(VOICE_CHOICES[out])
         if out == "th":  # natural voices (F5-TTS voice clone), one per clip in voices/
-            from rttlt.tts import f5_voices
+            from dubthai.tts import f5_voices
 
             choices = [f"f5:{n} (เสียงคนจริง ธรรมชาติ)" for n in f5_voices()] + choices
         self.voice_box["values"] = choices
@@ -612,7 +612,7 @@ class App:
             res["gpu"] = (True, out.splitlines()[0]) if out else (False, "ไม่พบการ์ดจอ NVIDIA - ระบบจะช้ามาก")
         except Exception:
             res["gpu"] = (False, "ไม่พบการ์ดจอ NVIDIA - ระบบจะช้ามาก")
-        code = "from rttlt.audio_route import find_virtual_device as f; print(f() or '')"
+        code = "from dubthai.audio_route import find_virtual_device as f; print(f() or '')"
         try:
             name = subprocess.run([PY, "-c", code], cwd=HERE, capture_output=True, text=True, timeout=30,
                                   creationflags=NO_WINDOW).stdout.strip()
@@ -625,7 +625,7 @@ class App:
         except Exception:
             res["net"] = (False, "เชื่อมต่อบริการเสียง AI ไม่ได้ - ตรวจอินเทอร์เน็ต")
         try:
-            out = subprocess.run([PY, "-m", "rttlt.prefetch", "--check"], cwd=HERE, capture_output=True, text=True,
+            out = subprocess.run([PY, "-m", "dubthai.prefetch", "--check"], cwd=HERE, capture_output=True, text=True,
                                  timeout=120, creationflags=NO_WINDOW, encoding="utf-8", errors="replace").stdout
             missing = [ln.split(" ", 4)[-1] for ln in out.splitlines() if " missing " in ln]
             res["models"] = (True, "ครบทุกตัว") if "[models] ready" in out else \
@@ -659,7 +659,7 @@ class App:
                                    "อาจใช้เวลา 10-60 นาที ขึ้นกับความเร็วเน็ต\n\nเริ่มดาวน์โหลดเลยไหม?"):
             return
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
-        self.dl_proc = subprocess.Popen([PY, "-m", "rttlt.prefetch"], cwd=HERE, stdout=subprocess.PIPE,
+        self.dl_proc = subprocess.Popen([PY, "-m", "dubthai.prefetch"], cwd=HERE, stdout=subprocess.PIPE,
                                         stderr=subprocess.STDOUT, env=env, creationflags=NO_WINDOW)
         self.dl_text.set("กำลังเริ่มดาวน์โหลด...")
 
@@ -696,19 +696,19 @@ class App:
     # ======================================================================== run / stop
     def start(self, mode="app"):
         """mode 'app': this program opens its own Chrome. mode 'extension': dub the tab chosen in the user's
-        own Chrome through the RTTLT extension (player docks over the page, side panel stays beside it)."""
+        own Chrome through the DubThai extension (player docks over the page, side panel stays beside it)."""
         if self.proc:
             return
         self.mode = mode
         if not os.path.exists(PY):
-            messagebox.showerror("RTTLT", "ยังไม่ได้ติดตั้งโปรแกรม - ดับเบิลคลิก setup.bat ก่อน")
+            messagebox.showerror("DubThai", "ยังไม่ได้ติดตั้งโปรแกรม - ดับเบิลคลิก setup.bat ก่อน")
             return
         if getattr(self, "checks_ok", True) is False and not messagebox.askyesno(
                 "เครื่องยังไม่พร้อม", "บางอย่างในแท็บ 'ตรวจระบบ' ยังไม่ผ่าน ต้องการเริ่มต่อไหม?"):
             return
         c = self._collect()
         if mode == "app" and not c["url"]:
-            messagebox.showinfo("RTTLT", "วางลิงก์หนัง หรือกดปุ่ม Netflix / YouTube ก่อน")
+            messagebox.showinfo("DubThai", "วางลิงก์หนัง หรือกดปุ่ม Netflix / YouTube ก่อน")
             return
         self._save()
         source, in_lang, out_lang = self._preset()
@@ -769,11 +769,11 @@ class App:
         self.root.after(15000, lambda: proc.poll() is None and proc.kill())
 
     def fix_audio(self):
-        code = ("from rttlt.audio_route import main_pids, restore_pid\n"
+        code = ("from dubthai.audio_route import main_pids, restore_pid\n"
                 "pids = main_pids('chrome.exe')\n[restore_pid(p) for p in pids]\nprint('reset', len(pids))")
         r = subprocess.run([PY, "-c", code], cwd=HERE, capture_output=True, text=True, creationflags=NO_WINDOW)
         self._write(r.stdout + r.stderr[-300:])
-        messagebox.showinfo("RTTLT", "คืนค่าเสียงของ Chrome เป็นปกติแล้ว\n\nถ้ายังไม่มีเสียง: Settings > System > Sound > "
+        messagebox.showinfo("DubThai", "คืนค่าเสียงของ Chrome เป็นปกติแล้ว\n\nถ้ายังไม่มีเสียง: Settings > System > Sound > "
                                      "Volume mixer > Chrome > Output = Default")
 
     # ======================================================================== events
@@ -824,7 +824,7 @@ class App:
             self.status.set("✖ " + title)
             if code not in self.shown_errors:
                 self.shown_errors.add(code)
-                self.root.after(10, lambda: messagebox.showwarning("RTTLT - " + title, msg))
+                self.root.after(10, lambda: messagebox.showwarning("DubThai - " + title, msg))
         if "[done]" in line:
             self.clean_exit = True
         if re.search(r"Loading weights|it/s\]|UserWarning|warnings\.warn|return_complex|WeightNorm|^\s*$", line):
@@ -879,10 +879,10 @@ class App:
         self.root.deiconify()
         if not self.clean_exit:
             self._write(f"\n[หยุดผิดปกติ (code {code}) - คืนค่าเสียง Chrome ให้แล้ว]\n")
-            code2 = "from rttlt.audio_route import main_pids, restore_pid\n[restore_pid(p) for p in main_pids('chrome.exe')]"
+            code2 = "from dubthai.audio_route import main_pids, restore_pid\n[restore_pid(p) for p in main_pids('chrome.exe')]"
             subprocess.run([PY, "-c", code2], cwd=HERE, capture_output=True, creationflags=NO_WINDOW)
             if "crash" not in self.shown_errors:
-                messagebox.showwarning("RTTLT", "โปรแกรมพากย์หยุดทำงานกะทันหัน\nคืนค่าเสียงของ Chrome ให้แล้ว\n"
+                messagebox.showwarning("DubThai", "โปรแกรมพากย์หยุดทำงานกะทันหัน\nคืนค่าเสียงของ Chrome ให้แล้ว\n"
                                                 "ดูรายละเอียดในแท็บ 'บันทึก' แล้วลองเริ่มใหม่")
         if not self.status.get().startswith("✖"):
             self.status.set("หยุดแล้ว - กดเริ่มดูเพื่อดูต่อ")
@@ -890,7 +890,7 @@ class App:
     def on_close(self):
         self._save()
         if self.proc and self.proc.poll() is None:
-            if not messagebox.askyesno("RTTLT", "กำลังพากย์อยู่ ต้องการหยุดและปิดโปรแกรม?"):
+            if not messagebox.askyesno("DubThai", "กำลังพากย์อยู่ ต้องการหยุดและปิดโปรแกรม?"):
                 return
             self._send("quit")
             t0 = time.time()
@@ -913,7 +913,7 @@ def main():
     if lock is None:
         r = tk.Tk()
         r.withdraw()
-        messagebox.showinfo("RTTLT", "โปรแกรมเปิดอยู่แล้ว - ดูที่แถบ taskbar")
+        messagebox.showinfo("DubThai", "โปรแกรมเปิดอยู่แล้ว - ดูที่แถบ taskbar")
         return
     root = tk.Tk()
     App(root)

@@ -1,5 +1,5 @@
 """Check / download every AI model the program uses, with progress lines the app window can show.
-usage: python -m rttlt.prefetch [--check]"""
+usage: python -m dubthai.prefetch [--check]"""
 import os
 import sys
 

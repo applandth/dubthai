@@ -1,4 +1,4 @@
-"""RTTLT - Real-Time Thai/English dubbing for TV / browser streaming.
+"""DubThai - Real-Time Thai/English dubbing for TV / browser streaming.
 
 Examples
   # browser (Netflix/YouTube/Disney+) -> listen to English speech -> Thai voice
@@ -23,15 +23,15 @@ os.environ.setdefault("TRANSFORMERS_VERBOSITY", "error")
 os.environ.setdefault("HF_HUB_VERBOSITY", "error")
 os.environ.setdefault("HF_HUB_DISABLE_XET", "1")  # xet downloads stalled here; plain HTTP is reliable
 
-from rttlt.asr import add_cuda_dlls  # noqa: E402
+from dubthai.asr import add_cuda_dlls  # noqa: E402
 
 add_cuda_dlls()
 
-from rttlt.buffers import AudioRing, VideoBuffer  # noqa: E402
-from rttlt.delay import DelayController  # noqa: E402
-from rttlt.mixer import Mixer  # noqa: E402
-from rttlt.pipeline import DubPipeline  # noqa: E402
-from rttlt import sources  # noqa: E402
+from dubthai.buffers import AudioRing, VideoBuffer  # noqa: E402
+from dubthai.delay import DelayController  # noqa: E402
+from dubthai.mixer import Mixer  # noqa: E402
+from dubthai.pipeline import DubPipeline  # noqa: E402
+from dubthai import sources  # noqa: E402
 
 SR = 48000
 VOICES = {"th": "th-TH-NiwatNeural", "en": "en-US-JennyNeural"}
@@ -52,7 +52,7 @@ def parse():
     ap.add_argument("--show-browser", action="store_true", help="don't hide the browser once playback starts")
     ap.add_argument("--fullscreen", action="store_true", help="open the buffer screen full screen")
     ap.add_argument("--extension-mode", action="store_true",
-                    help="driven by the RTTLT Chrome extension: dub the tab you're watching in your own Chrome")
+                    help="driven by the DubThai Chrome extension: dub the tab you're watching in your own Chrome")
     ap.add_argument("--embed", type=int, default=0,
                     help="window handle to show the player inside (the app's all-in-one screen)")
     ap.add_argument("--buffer", type=float, default=0,
@@ -216,7 +216,7 @@ def cleanup(res):
             pass
     try:
         if res.get("routed"):
-            from rttlt.audio_route import restore_app
+            from dubthai.audio_route import restore_app
 
             restore_app(res["routed"])
     except Exception:
@@ -234,7 +234,7 @@ def cleanup(res):
         if res.get("pid_router") is not None:
             res["pid_router"].restore()
         if res.get("launched_pid") and not res.get("keep_browser"):
-            from rttlt.audio_route import close_browser
+            from dubthai.audio_route import close_browser
 
             close_browser(res["launched_pid"])
     except Exception:
@@ -275,7 +275,7 @@ def run_app(args, res):
 
     # ---- preflight: find problems before loading anything heavy, and say what to do about them ----
     if args.launch or args.route_browser or args.extension_mode:
-        from rttlt.audio_route import find_virtual_device
+        from dubthai.audio_route import find_virtual_device
 
         if args.route_device == VIRTUAL_DEVICE and args.audio_in == VIRTUAL_DEVICE:
             found = find_virtual_device()
@@ -290,10 +290,10 @@ def run_app(args, res):
     translator = None
     if args.in_lang != args.out_lang:
         if args.translator == "llm":
-            from rttlt.translate import LLMTranslator, TranslatorProcess
+            from dubthai.translate import LLMTranslator, TranslatorProcess
 
             try:  # in its own process: the LLM's busy Python loop must not steal time from video capture/display
-                if os.environ.get("RTTLT_LLM_INPROC") == "1":
+                if os.environ.get("DUBTHAI_LLM_INPROC") == "1":
                     translator = LLMTranslator(args.in_lang, args.out_lang, model=args.llm)
                     print(f"[init] ตัวแปล: LLM {args.llm} (process เดียวกัน)")
                 else:
@@ -306,7 +306,7 @@ def run_app(args, res):
                 torch.cuda.empty_cache()
                 args.translator = "nllb"
         if args.translator != "llm":
-            from rttlt.translate import Translator
+            from dubthai.translate import Translator
 
             translator = Translator(args.in_lang, args.out_lang, model=args.nllb)
             print(f"[init] ตัวแปล: {args.nllb}")
@@ -316,11 +316,11 @@ def run_app(args, res):
             translator.history.clear()  # the test line is not part of the movie's context
     res["translator"] = translator
 
-    from rttlt.tts import EdgeTTS
+    from dubthai.tts import EdgeTTS
 
     print("[init] step 2/4 ตรวจเสียงพากย์ AI...")
     if args.voice and args.voice.startswith("f5:") and args.out_lang == "th":
-        from rttlt.tts import F5TTS
+        from dubthai.tts import F5TTS
 
         print("[init] step 2/4 โหลดเสียงพากย์ธรรมชาติ (F5-TTS) ครั้งแรกอาจใช้ 1 นาที...", flush=True)
         try:
@@ -341,7 +341,7 @@ def run_app(args, res):
 
     matcher = None
     if args.voice_match != "off":
-        from rttlt.voice_match import VoiceMatcher
+        from dubthai.voice_match import VoiceMatcher
 
         matcher = VoiceMatcher(ring, args.out_lang, mode=args.voice_match, tau=args.voice_tau,
                                strength=max(0, min(100, args.tune_strength)) / 100, shift_st=args.tune_shift)
@@ -353,7 +353,7 @@ def run_app(args, res):
     print("[init] step 3/4 เตรียมระบบจูนเสียงและอ่านซับ...")
     mixer = Mixer(ring, delay, SR, duck=args.duck, device=args.output_device, save_path=args.save_audio)
     mixer.renderer = matcher
-    from rttlt import voice_remove
+    from dubthai import voice_remove
 
     # voice remover runs whenever installed (it's light), so it can be switched on/off live
     mixer.use_separator = bool(args.remove_voice)
@@ -366,7 +366,7 @@ def run_app(args, res):
         print("[warn] ยังไม่ได้ติดตั้งตัวตัดเสียงพูด - ใช้วิธีลดเสียงต้นฉบับแทน", flush=True)
     pipeline = DubPipeline(translator, tts, mixer, delay, matcher=matcher)
 
-    from rttlt import diag
+    from dubthai import diag
 
     diag.report_loop()
 
@@ -377,7 +377,7 @@ def run_app(args, res):
         latest["frame"] = (ts, frame)
 
     if args.source == "asr":
-        from rttlt.asr import SpeechRecognizer
+        from dubthai.asr import SpeechRecognizer
 
         asr = SpeechRecognizer(pipeline.submit, model=args.whisper, language=args.in_lang, max_seg=args.max_seg)
         asr.warmup()
@@ -387,7 +387,7 @@ def run_app(args, res):
             ring.write(ts, pcm)
             asr.feed(ts, pcm)
     else:
-        from rttlt.ocr import SubtitleReader
+        from dubthai.ocr import SubtitleReader
 
         roi = tuple(float(v) for v in args.ocr_roi.split(","))
 
@@ -405,10 +405,10 @@ def run_app(args, res):
 
     routed, launched_pid, watcher, browser_win = None, None, None, None
     if args.launch:
-        from rttlt.audio_route import PidRouter, launch_browser
+        from dubthai.audio_route import PidRouter, launch_browser
 
         args.mode = "window"
-        from rttlt.browser_watch import BrowserWatcher
+        from dubthai.browser_watch import BrowserWatcher
 
         print("[init] step 4/4 เปิดเบราว์เซอร์...")
         launched_pid = launch_browser(args.browser, args.launch, gpu=args.gpu,
@@ -429,9 +429,9 @@ def run_app(args, res):
             watcher.on_first_play = on_first_play
         watcher.start()
     elif args.extension_mode:
-        # the RTTLT Chrome extension drives the tab in the user's own Chrome (no DevTools port needed)
-        from rttlt.audio_route import PidRouter, main_pids
-        from rttlt.ext_bridge import ExtBridge
+        # the DubThai Chrome extension drives the tab in the user's own Chrome (no DevTools port needed)
+        from dubthai.audio_route import PidRouter, main_pids
+        from dubthai.ext_bridge import ExtBridge
 
         args.mode = "window"
         view.extension = True
@@ -450,11 +450,11 @@ def run_app(args, res):
 
         watcher.status = status
         # Chrome is NOT hidden in extension mode: the player docks over the page area (Player dock=...),
-        # so the RTTLT side panel with all settings stays visible right next to the movie.
+        # so the DubThai side panel with all settings stays visible right next to the movie.
         watcher.start()
         res["watcher"] = watcher
     elif args.route_browser:
-        from rttlt.audio_route import BROWSER_EXE, route_app
+        from dubthai.audio_route import BROWSER_EXE, route_app
 
         routed = BROWSER_EXE[args.route_browser]
         res["routed"] = routed
@@ -573,7 +573,7 @@ def run_app(args, res):
         while not should_exit():
             time.sleep(0.2)
     else:
-        from rttlt.player import Player
+        from dubthai.player import Player
 
         if args.snapshot_dir:
             os.makedirs(args.snapshot_dir, exist_ok=True)

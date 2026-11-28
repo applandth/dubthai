@@ -1,14 +1,14 @@
 {
   "manifest_version": 3,
-  "name": "RTTLT พากย์ไทยอัตโนมัติ",
-  "short_name": "RTTLT",
+  "name": "DubThai พากย์ไทยอัตโนมัติ",
+  "short_name": "DubThai",
   "version": "1.0.0",
-  "description": "พากย์ไทยให้แท็บที่กำลังดู (Netflix / YouTube / Disney+) ด้วย AI ที่จูนตามเสียงนักแสดง - ทำงานคู่กับโปรแกรม RTTLT บนเครื่อง",
+  "description": "พากย์ไทยให้แท็บที่กำลังดู (Netflix / YouTube / Disney+) ด้วย AI ที่จูนตามเสียงนักแสดง - ทำงานคู่กับโปรแกรม DubThai บนเครื่อง",
   "permissions": ["sidePanel", "storage", "tabs"],
   "host_permissions": ["http://127.0.0.1/*"],
   "background": { "service_worker": "background.js" },
   "action": {
-    "default_title": "RTTLT พากย์ไทย",
+    "default_title": "DubThai พากย์ไทย",
     "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
   },
   "side_panel": { "default_path": "sidepanel.html" },

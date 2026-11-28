@@ -103,7 +103,7 @@ def pad_to_aspect(img, w, h):
 
 
 class Player:
-    def __init__(self, vbuf, delay, mixer, pipeline, view=None, title="RTTLT - dub player", show_subs=True,
+    def __init__(self, vbuf, delay, mixer, pipeline, view=None, title="DubThai - dub player", show_subs=True,
                  browser=None, matcher=None, browser_win=None, buffer_mode=False, fullscreen=False,
                  dock=None, embed_parent=0, dock_owner=None):
         self.dock, self.embed_parent, self.dock_owner = dock, embed_parent, dock_owner  # see _place()

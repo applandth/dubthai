@@ -1,5 +1,5 @@
-// RTTLT background: relays between the page (content.js), the side panel and the RTTLT program on this PC.
-// Everything stays on this computer: 127.0.0.1:9440 = RTTLT app, 127.0.0.1:9441 = the running dub engine.
+// DubThai background: relays between the page (content.js), the side panel and the DubThai program on this PC.
+// Everything stays on this computer: 127.0.0.1:9440 = DubThai app, 127.0.0.1:9441 = the running dub engine.
 const AGENT = "http://127.0.0.1:9440";
 const ENGINE = "http://127.0.0.1:9441";
 let activeTabId = null; // the tab being dubbed

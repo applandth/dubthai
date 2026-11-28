@@ -1,4 +1,4 @@
-// RTTLT side panel: settings beside the page. Talks to the RTTLT app on this PC through background.js.
+// DubThai side panel: settings beside the page. Talks to the DubThai app on this PC through background.js.
 const PRESETS = [
   ["sub_en_th", "ซับอังกฤษ → พากย์ไทย (แนะนำ)"],
   ["asr_en_th", "เสียงอังกฤษ → พากย์ไทย (ไม่มีซับ)"],
@@ -27,7 +27,7 @@ function agent(path, method = "GET", body = null) {
 
 function outLang() { return settings.preset.endsWith("_en") ? "en" : "th"; }
 
-let f5Voices = [];  // natural voices (F5-TTS voice clone) installed in the RTTLT program
+let f5Voices = [];  // natural voices (F5-TTS voice clone) installed in the DubThai program
 
 function fillVoices() {
   const sel = $("voice");
@@ -106,7 +106,7 @@ async function start() {
   const r = await agent("/start", "POST", { mode: "extension", ...settings });
   if (!r || !r.ok) {
     $("start").disabled = false;
-    alert(r && r.message ? r.message : "เริ่มไม่ได้ - ตรวจว่าเปิดโปรแกรม RTTLT อยู่");
+    alert(r && r.message ? r.message : "เริ่มไม่ได้ - ตรวจว่าเปิดโปรแกรม DubThai อยู่");
   }
 }
 

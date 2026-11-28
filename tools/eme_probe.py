@@ -6,8 +6,8 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from rttlt.audio_route import close_browser, launch_browser  # noqa: E402
-from rttlt.browser_watch import CDP  # noqa: E402
+from dubthai.audio_route import close_browser, launch_browser  # noqa: E402
+from dubthai.browser_watch import CDP  # noqa: E402
 
 JS = r"""(async()=>{
 const ct='video/mp4; codecs="avc1.42E01E"'; const out={};

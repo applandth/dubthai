@@ -1,5 +1,5 @@
-// RTTLT content script: only in the tab you chose to dub. Reads where the video is, whether it plays and the
-// subtitle text on the page, and carries out pause / play requests from the RTTLT program.
+// DubThai content script: only in the tab you chose to dub. Reads where the video is, whether it plays and the
+// subtitle text on the page, and carries out pause / play requests from the DubThai program.
 (() => {
   if (window.top !== window) return; // top page only
   let active = false;
@@ -52,7 +52,7 @@
 
   function run(cmd) {
     const v = mainVideo();
-    if (cmd === "ytfix") return window.postMessage({ rttlt: "ytfix" }, "*");
+    if (cmd === "ytfix") return window.postMessage({ dubthai: "ytfix" }, "*");
     if (!v) return;
     if (cmd === "pause") v.pause();
     else if (cmd === "play") v.play().catch(() => {});

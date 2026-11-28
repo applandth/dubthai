@@ -1,7 +1,7 @@
 @echo off
 cd /d "%~dp0"
 if not exist ".venv\Scripts\pythonw.exe" (
-  echo [RTTLT] Python environment not found. Run setup.bat first.
+  echo [DubThai] Python environment not found. Run setup.bat first.
   pause
   exit /b 1
 )

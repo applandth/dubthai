@@ -12,8 +12,8 @@ import mss.tools
 
 JS = """(()=>{const v=document.querySelector('video'); if(!v) return {nov:document.title};
 const s=document.querySelector('.ytp-skip-ad-button,.ytp-ad-skip-button-modern,.ytp-ad-skip-button'); if(s) s.click();
-if(v.paused && !window.__rttlt_started) v.play().catch(()=>{});
-if(!v.paused && v.currentTime > 1) window.__rttlt_started = true;  // after that, leave pause/play to the app
+if(v.paused && !window.__dubthai_started) v.play().catch(()=>{});
+if(!v.paused && v.currentTime > 1) window.__dubthai_started = true;  // after that, leave pause/play to the app
 const cc=document.querySelector('.ytp-subtitles-button');
 return {t:Math.round(v.currentTime*10)/10, paused:v.paused, ad:!!document.querySelector('.ad-showing'),
   cc: cc && cc.getAttribute('aria-pressed'),

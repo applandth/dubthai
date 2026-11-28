@@ -12,9 +12,9 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from rttlt.audio_route import close_browser, launch_browser  # noqa: E402
-from rttlt.browser_watch import CDP  # noqa: E402
-from rttlt.sources import BrowserWindow, WindowSource, screen_size  # noqa: E402
+from dubthai.audio_route import close_browser, launch_browser  # noqa: E402
+from dubthai.browser_watch import CDP  # noqa: E402
+from dubthai.sources import BrowserWindow, WindowSource, screen_size  # noqa: E402
 
 QUALITY = "(()=>{const v=document.querySelector('video'); if(!v) return null; const q=v.getVideoPlaybackQuality();" \
           "return {t:v.currentTime, dropped:q.droppedVideoFrames, total:q.totalVideoFrames, w:v.videoWidth, h:v.videoHeight," \

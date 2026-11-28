@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from rttlt.tts import decode_audio_bytes, trim_silence  # noqa: E402
+from dubthai.tts import decode_audio_bytes, trim_silence  # noqa: E402
 
 SR, FPS, W, H = 48000, 25, 1280, 720
 LINES = {
@@ -42,7 +42,7 @@ def main():
     ap.add_argument("--lang", default="en")
     a = ap.parse_args()
     os.makedirs("samples", exist_ok=True)
-    from rttlt.tts import EdgeTTS
+    from dubthai.tts import EdgeTTS
 
     clips = [(v, t, EdgeTTS(v, SR, fallback=False).synth(t)) for v, t in LINES[a.lang]]
     assert all(len(c[2]) for c in clips), "TTS failed"

@@ -22,10 +22,10 @@ def ask(prompt, default, allowed=None):
 
 def main():
     print("============================================")
-    print("   RTTLT - พากย์เสียงจากเว็บสตรีมมิ่ง")
+    print("   DubThai - พากย์เสียงจากเว็บสตรีมมิ่ง")
     print("============================================")
     sys.path.insert(0, HERE)
-    from rttlt.audio_route import clean_url
+    from dubthai.audio_route import clean_url
 
     url = clean_url(ask("วางลิงก์ (Netflix / YouTube / Disney+) แล้วกด Enter", "https://www.netflix.com"))
     print(f"   -> {url}")
@@ -38,7 +38,7 @@ def main():
     print()
     print("กำลังโหลดโมเดล (~20 วินาที) แล้วจะเปิด Chrome หน้าต่างพิเศษให้")
     print("ครั้งแรก: ล็อกอิน Netflix/Disney+ ในหน้าต่างนั้น เปิดซับ แล้วกดเต็มจอ")
-    print("ดูภาพจากหน้าต่าง 'RTTLT - dub player'  (กด Q ในหน้าต่างนั้นเพื่อออก)")
+    print("ดูภาพจากหน้าต่าง 'DubThai - dub player'  (กด Q ในหน้าต่างนั้นเพื่อออก)")
     print()
     cmd = [sys.executable, os.path.join(HERE, "run.py"), "--launch", url, "--browser", "chrome",
            "--source", src, "--in-lang", in_lang, "--out-lang", out_lang, *sys.argv[1:]]

@@ -8,9 +8,9 @@ import time
 import cv2
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from rttlt.audio_route import close_browser, launch_browser  # noqa: E402
-from rttlt.browser_watch import CDP, PROBE_JS, BrowserWatcher  # noqa: E402
-from rttlt.sources import WindowSource  # noqa: E402
+from dubthai.audio_route import close_browser, launch_browser  # noqa: E402
+from dubthai.browser_watch import CDP, PROBE_JS, BrowserWatcher  # noqa: E402
+from dubthai.sources import WindowSource  # noqa: E402
 
 STATE_JS = r"""(()=>{const v=document.querySelector('video');
 const err=document.querySelector('.nfp-fatal-error-view, .error-page, [data-uia="player-error"], .watch-video--error');

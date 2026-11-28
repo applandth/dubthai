@@ -16,7 +16,7 @@ def main():
     import numpy as np
     from f5_tts_th.tts import TTS
 
-    tts = TTS(model="v1", hf_cache_dir=os.environ.get("RTTLT_F5_CACHE") or None)
+    tts = TTS(model="v1", hf_cache_dir=os.environ.get("DUBTHAI_F5_CACHE") or None)
     out.write(b"READY\n")
     while True:
         line = inp.readline()

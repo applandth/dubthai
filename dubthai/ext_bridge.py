@@ -1,4 +1,4 @@
-"""Bridge for the RTTLT Chrome extension (dub the tab you're watching in your own Chrome).
+"""Bridge for the DubThai Chrome extension (dub the tab you're watching in your own Chrome).
 
 The extension's content script looks at the page ~7x per second (video position, playing, caption text) and
 POSTs it here (http://127.0.0.1:9441/probe, local only). We answer with queued commands (pause / play / ...)
