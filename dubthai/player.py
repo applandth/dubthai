@@ -69,7 +69,8 @@ class ThaiSubtitle:
 
 # Thai Kedmanee keyboard: the same physical keys give Thai letters, so map them back to the shortcut keys
 THAI_KEYS = {"ๆ": "q", "ะ": "t", "บ": "[", "ล": "]", "ฟ": "a", "ห": "s", "ด": "f", "้": "h", "ป": "x", "แ": "c",
-             "อ": "v", "ิ": "b", "ม": ",", "ใ": ".", "ข": "-", "ช": "="}
+             "อ": "v", "ิ": "b", "ม": ",", "ใ": ".", "ข": "-", "ช": "=",
+             "ื": "n"}
 
 
 def key_char(kx):
@@ -105,7 +106,8 @@ def pad_to_aspect(img, w, h):
 class Player:
     def __init__(self, vbuf, delay, mixer, pipeline, view=None, title="DubThai - dub player", show_subs=True,
                  browser=None, matcher=None, browser_win=None, buffer_mode=False, fullscreen=False,
-                 dock=None, embed_parent=0, dock_owner=None):
+                 dock=None, embed_parent=0, dock_owner=None, on_new_title=None):
+        self.on_new_title = on_new_title
         self.dock, self.embed_parent, self.dock_owner = dock, embed_parent, dock_owner  # see _place()
         self.vbuf, self.delay, self.mixer, self.pipeline, self.title = vbuf, delay, mixer, pipeline, title
         self.view, self.browser, self.matcher = view, browser, matcher
@@ -163,7 +165,8 @@ class Player:
         if now < self._toast_until:
             first = self._toast
         keys = "Space หยุด/เล่น   •   ดับเบิลคลิก/F เต็มจอ   •   [ ] โทนเสียง   •   , . ความเข้มจูน   •   S ซับไทย"
-        keys2 = ("B แสดง/ซ่อนเบราว์เซอร์   •   " if self.browser_win is not None else "") + \
+        keys2 = ("N เปลี่ยนเรื่อง   •   " if self.on_new_title is not None else "") + \
+                ("B แสดง/ซ่อนเบราว์เซอร์   •   " if self.browser_win is not None else "") + \
                 ("V ก๊อปเนื้อเสียง   •   " if m is not None and m.model is not None else "") + "H ข้อมูลเทคนิค   •   Q ปิด"
         bar = self._bar_image([first, keys, keys2], disp.shape[1])
         h = min(bar.shape[0], disp.shape[0])
@@ -214,6 +217,8 @@ class Player:
             owner = self.dock_owner() if self.dock_owner else None
             if owner and u.IsIconic(owner):
                 rect = "hide"  # Chrome minimised -> the overlay goes with it
+            if getattr(self.view, "play_start", None) is None:
+                rect = "hide"  # choosing another movie: get out of the way
             if rect == "hide":
                 if state.get("shown", True):
                     u.ShowWindow(hwnd, 0)  # SW_HIDE
@@ -378,12 +383,17 @@ class Player:
             prev_loop = now
             t = now - self.delay.current - self.mixer.output_latency
             start = getattr(self.view, "play_start", None)
-            buffering = start is not None and t < start
+            choosing = self.browser is not None and start is None  # 'change title': waiting for the next movie
+            buffering = choosing or (start is not None and t < start)
             item = None if buffering else self.vbuf.get(t)
             if item is not None and item is not last:
                 last, img = item, self._image_for(item)
                 diag.shown(item[0])
-            if buffering:
+            if choosing:
+                disp = self._card(["เลือกเรื่องใหม่ในหน้าต่าง Chrome แล้วกดเล่น",
+                                   "จอนี้จะเริ่มเตรียมเสียงพากย์ให้เองทันทีที่เรื่องใหม่เริ่มเล่น",
+                                   "B ดูเบราว์เซอร์   •   Q Q ปิด"], progress=0.0)
+            elif buffering:
                 total = max(1.0, self.delay.current)
                 left = start - t
                 done = self.mixer.played + len(self.mixer.pending)
@@ -474,6 +484,9 @@ class Player:
             if k == ord(" "):
                 self._toggle_pause()
                 self.toast("หยุดชั่วคราว (หยุดเว็บด้วย)" if self.delay.paused else "เล่นต่อ")
+            elif k == ord("n") and self.on_new_title is not None:
+                self.on_new_title()
+                self.toast("เปลี่ยนเรื่อง: เลือกเรื่องใหม่ใน Chrome แล้วกดเล่น")
             elif k == ord("b") and self.browser_win is not None:
                 self.browser_win.toggle()
                 if not self.browser_win.hidden:  # let the user use the browser

@@ -35,6 +35,8 @@ class Mixer:
         self.gain = 1.0
         self.duck_until = -1e9
         self.separator = None  # VoiceRemover (optional)
+        self.view = None  # shared View (play_start)
+        self.holding = False  # 'change title' chosen: silent until the next movie plays
         self.use_separator = True
         self.tune_version = 0  # bumped by retune(): tone settings changed -> re-render, even the line playing now
         self.current_text = None
@@ -49,6 +51,13 @@ class Mixer:
             return
         with self.lock:
             bisect.insort(self.pending, Clip(src_start, audio, text, orig, meta, meta is None))
+
+    def hold(self):
+        """Change of movie: forget the lines still waiting and stay silent until the next movie starts."""
+        with self.lock:
+            self.pending.clear()
+            self.cur, self.current_text = None, None
+        self.holding = True
 
     def retune(self):
         """Tone settings changed: hear it right away (line playing now + lines already prepared)."""
@@ -145,6 +154,16 @@ class Mixer:
         self.p = p_end
         span = max(p_end - p_start, 1e-6)
 
+        if self.holding:
+            start = getattr(self.view, "play_start", None)
+            if start is None or p_end < start:  # still choosing / buffering the next movie
+                with self.lock:  # lines from the old movie (translated late) are never played
+                    self.pending = [c for c in self.pending if start is not None and c.src_start >= start]
+                out = np.zeros((frames, 2), np.float32)
+                if self.save_path:
+                    self.saved.append(out)
+                return out
+            self.holding = False
         sep = self.separator  # voice remover: film audio without the actors' voices, when ready in time
         clean = sep is not None and self.use_separator and sep.covers(p_start, p_end)
         bg = (sep.bg if clean else self.ring).read(p_start, frames, span * self.sr / frames)

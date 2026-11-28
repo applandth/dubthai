@@ -179,6 +179,9 @@ class App:
                 elif self.path.startswith("/stop"):
                     app.q.put(("call", app.stop))
                     self._send({"ok": True})
+                elif self.path.startswith("/newtitle"):
+                    app.q.put(("call", app.new_title))
+                    self._send({"ok": True})
                 elif self.path.startswith("/cmd"):
                     app.q.put(("call", lambda: app.apply_cmd(str(data.get("cmd", "")))))
                     self._send({"ok": True})
@@ -225,6 +228,11 @@ class App:
             if match:
                 self.voice.set(match[0])
         self.start(mode="extension")
+
+    def new_title(self):
+        """Stop this movie and pick another one (the engine resets its buffer when the next one plays)."""
+        self.set_fullscreen(False)
+        self._send("newtitle")
 
     def install_extension(self):
         messagebox.showinfo(
@@ -304,6 +312,7 @@ class App:
         ttk.Button(b2, text="แสดง/ซ่อน Chrome", command=lambda: self._send("browser")).pack(side="left", fill="x",
                                                                                            expand=True)
         ttk.Button(b2, text="■ หยุด", command=self.stop).pack(side="left", padx=(6, 0))
+        ttk.Button(side, text="🎬 เปลี่ยนเรื่อง (เลือกเรื่องใหม่)", command=self.new_title).pack(fill="x", pady=(4, 0))
         ttk.Separator(side).pack(fill="x", pady=10)
         ttk.Label(side, text="ปรับเสียงพากย์ (มีผลประโยคถัดไป)", style="Status.TLabel").pack(anchor="w")
         for label, var, lo, hi, unit, cmd, conv, res in (
@@ -409,6 +418,9 @@ class App:
                                       state="disabled")
         self.browser_btn.pack(side="left", padx=8, ipady=6)
         Tooltip(self.browser_btn, "เรียกหน้าต่าง Chrome กลับมา เช่น เพื่อเลือกตอนต่อไป")
+        self.new_btn = ttk.Button(btns, text="🎬 เปลี่ยนเรื่อง", command=self.new_title, state="disabled")
+        self.new_btn.pack(side="left", ipady=6)
+        Tooltip(self.new_btn, "ทิ้งเรื่องที่ดูอยู่ แล้วเลือกเรื่องใหม่ใน Chrome\nกดเล่นเรื่องใหม่เมื่อไร จะเริ่มเตรียมเสียงพากย์ให้ใหม่")
 
         # one short label per line: Tk breaks Thai vowel marks apart when it draws very long lines
         tips = ["💡 ครั้งแรก: ล็อกอิน Netflix / Disney+ ในหน้าต่าง Chrome ที่โปรแกรมเปิด",
@@ -738,7 +750,7 @@ class App:
         self.proc = subprocess.Popen(args, cwd=HERE, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.STDOUT, env=env, creationflags=NO_WINDOW)
         threading.Thread(target=self._reader, args=(self.proc,), daemon=True).start()
-        for b in (self.stop_btn, self.pause_btn, self.browser_btn):
+        for b in (self.stop_btn, self.pause_btn, self.browser_btn, self.new_btn):
             b.configure(state="normal")
         self.start_btn.configure(state="disabled")
         self.progress.configure(value=5)
@@ -809,6 +821,9 @@ class App:
         if line.startswith("[status]"):
             self._status_line(line)
             return
+        if line.startswith("[ui] newtitle"):
+            self.status.set("🎬 เลือกเรื่องใหม่ในหน้าต่าง Chrome แล้วกดเล่น")
+            return
         if line.startswith("[ui] fullscreen"):  # double-click / Esc inside the embedded movie screen
             self.set_fullscreen(line.strip().endswith("1"))
             return
@@ -869,7 +884,7 @@ class App:
         code = self.proc.returncode if self.proc else None
         self.proc = None
         self.start_btn.configure(state="normal")
-        for b in (self.stop_btn, self.pause_btn, self.browser_btn):
+        for b in (self.stop_btn, self.pause_btn, self.browser_btn, self.new_btn):
             b.configure(state="disabled")
         self.pause_btn.configure(text="⏸  หยุดชั่วคราว")
         self.progress.configure(value=0)

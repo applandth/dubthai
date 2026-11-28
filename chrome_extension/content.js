@@ -43,7 +43,7 @@
     }
     return {
       v: r ? [r.left, r.top, r.width, r.height] : null, playing: v ? !v.paused : false,
-      host: location.hostname, title: document.title, cap,
+      host: location.hostname, path: location.pathname, title: document.title, cap,
       imgsub: !!document.querySelector(".image-based-timed-text image, .image-based-timed-text img"),
       ow: outerWidth, oh: outerHeight, iw: innerWidth, ih: innerHeight, sx: screenX, sy: screenY,
       fs: !!document.fullscreenElement, vis: document.visibilityState,

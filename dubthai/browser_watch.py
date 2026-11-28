@@ -24,9 +24,31 @@ if(!cap && bv){for(const t of bv.textTracks||[]){ if(t.mode==='showing' && t.act
   cap=[...t.activeCues].map(c=>c.text||'').join(' ').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim(); }}}
 const imgsub=!!document.querySelector('.image-based-timed-text image, .image-based-timed-text img');
 return {v: best ? [best.left,best.top,best.width,best.height] : null, playing: bv ? !bv.paused : false,
-  host: location.hostname, imgsub: imgsub,
+  host: location.hostname, path: location.pathname, imgsub: imgsub,
   ow:outerWidth, oh:outerHeight, iw:innerWidth, ih:innerHeight, vis:document.visibilityState, cap:cap||''};
 })()"""
+
+
+# Pages where a playing video is the movie the user chose (not a trailer playing by itself while browsing).
+WATCH_PAGES = {
+    "youtube.com": ("/watch", "/shorts/", "/live/", "/embed/"),
+    "netflix.com": ("/watch",),
+    "disneyplus.com": ("/video/", "/play/"),
+    "primevideo.com": ("/detail", "/watch", "/region"),
+    "amazon.com": ("/gp/video",),
+    "max.com": ("/video/watch",),
+}
+PLAY_CONFIRM = 1.0  # s the video must keep playing before dubbing starts (skips quick hover previews)
+
+
+def is_watch_page(info):
+    """Is this the page of a movie / clip the user chose to watch?"""
+    host, path = info.get("host") or "", info.get("path") or "/"
+    for site, prefixes in WATCH_PAGES.items():
+        if host == site or host.endswith("." + site):
+            return path.startswith(prefixes)
+    v, iw, ih = info.get("v"), info.get("iw"), info.get("ih")  # other sites: a big video = the movie
+    return bool(v and iw and ih and v[2] * v[3] >= 0.25 * iw * ih)
 
 
 def keep_running(fn, stop_evt, name, log=print):
@@ -190,10 +212,17 @@ class BrowserWatcher(threading.Thread):
         t0 = time.monotonic()
         crop = self.video_crop(info) if info.get("v") else None
         self.view.playing = bool(info.get("playing"))
-        if self.view.playing and crop and getattr(self.view, "play_start", None) is None:
-            self.view.play_start = time.monotonic()  # user pressed play: buffering starts now
-            if self.on_first_play:
-                self.on_first_play()
+        # dubbing starts when the user plays a movie on a watch page (not a trailer on the home page)
+        watching = self.view.playing and crop is not None and is_watch_page(info)
+        if not watching:
+            self._play_since = None
+        elif getattr(self.view, "play_start", None) is None:
+            self._play_since = getattr(self, "_play_since", None) or t0
+            if t0 - self._play_since >= PLAY_CONFIRM:
+                self.view.play_start = self._play_since  # buffering counts from when it started playing
+                self.log("[browser] เริ่มเล่นเรื่องที่เลือกแล้ว - เริ่มเตรียมเสียงพากย์")
+                if self.on_first_play:
+                    self.on_first_play()
         if crop:
             old = self.view.crop
             if old is None or max(abs(a - b) for a, b in zip(old, crop)) > 0.004:

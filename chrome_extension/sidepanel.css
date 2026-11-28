@@ -37,3 +37,4 @@ button:disabled { opacity: .5; cursor: default; }
 .slider b { font-size: 12px; text-align: right; margin-top: -4px; }
 .check { display: flex; gap: 6px; align-items: center; margin-top: 12px; font-size: 13px; }
 .small .hint { font-size: 12px; }
+button.wide { width: 100%; margin-top: 8px; }

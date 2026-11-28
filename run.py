@@ -353,6 +353,7 @@ def run_app(args, res):
     print("[init] step 3/4 เตรียมระบบจูนเสียงและอ่านซับ...")
     mixer = Mixer(ring, delay, SR, duck=args.duck, device=args.output_device, save_path=args.save_audio)
     mixer.renderer = matcher
+    mixer.view = view  # 'change title': the mixer stays silent until the next movie starts
     from dubthai import voice_remove
 
     # voice remover runs whenever installed (it's light), so it can be switched on/off live
@@ -484,6 +485,22 @@ def run_app(args, res):
 
     state = {"end": None, "quit": False}
 
+    def new_title():
+        """'Change title': drop what's buffered from this movie, bring the browser back, and start a fresh
+        buffer as soon as the user plays the next one."""
+        view.play_start = None
+        mixer.hold()  # silent, and nothing from before the next movie's start is played
+        with delay.lock:
+            delay.paused, delay._pause_src = False, None
+            delay.gaps.clear()
+        if hasattr(translator, "history"):  # the next movie is a different context
+            threading.Thread(target=translator.history.clear, daemon=True).start()
+        if browser_win is not None:
+            browser_win.show()
+        print("[ui] newtitle - เลือกเรื่องใหม่ใน Chrome แล้วกดเล่น", flush=True)
+
+    res["new_title"] = new_title
+
     def control_loop():
         """Live commands from the app window: 'quit', 'set strength 0.8', 'set shift 2', 'set dynamics 0.5',
         'set timbre 1', 'set delay 9.5', 'set auto 1', 'set duck 0.2'."""
@@ -495,6 +512,9 @@ def run_app(args, res):
                 if parts[0] == "quit":
                     state["quit"] = True
                     return
+                if parts[0] == "newtitle":
+                    new_title()
+                    continue
                 if parts[0] == "pause":  # pause / resume from the app window (same as SPACE in the buffer screen)
                     now = time.monotonic()
                     if delay.paused:
@@ -581,7 +601,7 @@ def run_app(args, res):
                browser_win=browser_win, buffer_mode=bool(args.buffer), fullscreen=args.fullscreen,
                dock=watcher.dock if args.extension_mode else None,
                dock_owner=(lambda: getattr(res.get("src"), "hwnd", None)) if args.extension_mode else None,
-               embed_parent=args.embed).run(should_exit, args.snapshot_dir)
+               embed_parent=args.embed, on_new_title=new_title).run(should_exit, args.snapshot_dir)
 
 
 if __name__ == "__main__":

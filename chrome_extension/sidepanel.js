@@ -90,6 +90,7 @@ async function init() {
   $("start").addEventListener("click", start);
   $("stop").addEventListener("click", () => agent("/stop", "POST", {}));
   $("pause").addEventListener("click", () => agent("/cmd", "POST", { cmd: "pause" }));
+  $("newTitle").addEventListener("click", () => agent("/newtitle", "POST", {}));
   $("retry").addEventListener("click", refresh);
   const report = () => chrome.runtime.sendMessage({ type: "panelWidth", width: window.innerWidth });
   window.addEventListener("resize", report);
