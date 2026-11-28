@@ -1,6 +1,6 @@
 // DubThai side panel: settings beside the page. Talks to the DubThai app on this PC through background.js.
 const PRESETS = [
-  ["sub_en_th", "ซับอังกฤษ → พากย์ไทย (แนะนำ)"],
+  ["sub_en_th", "ซับ + เสียงอังกฤษ → พากย์ไทย (แนะนำ)"],
   ["asr_en_th", "เสียงอังกฤษ → พากย์ไทย (ไม่มีซับ)"],
   ["sub_th_th", "ซับไทย → อ่านออกเสียงไทย"],
   ["sub_th_en", "ซับไทย → พากย์อังกฤษ"],

@@ -105,6 +105,8 @@ def parse():
     ap.add_argument("--min-delay", type=float, default=1.5)
     ap.add_argument("--max-delay", type=float, default=30.0,
                     help="auto delay never goes above this (raise it if the PC is busy, e.g. a game is running)")
+    ap.add_argument("--auto-gender", action="store_true",
+                    help="Microsoft voices: a man's or woman's voice to match each character")
     ap.add_argument("--actor-voice", action="store_true",
                     help="F5 voice: copy voice + emotion from each actor line (needs an f5: voice)")
     ap.add_argument("--remove-voice", action="store_true",
@@ -370,6 +372,14 @@ def run_app(args, res):
         print("[warn] ยังไม่ได้ติดตั้งตัวตัดเสียงพูด - ใช้วิธีลดเสียงต้นฉบับแทน", flush=True)
     pipeline = DubPipeline(translator, tts, mixer, delay, matcher=matcher)
     pipeline.ring, pipeline.separator = ring, mixer.separator
+    from dubthai.speakers import SpeakerBook
+
+    # who is talking: each character keeps their own voice; a clear change of voice switches at once
+    pipeline.speakers = SpeakerBook(lambda x: matcher.speaker_embedding(x) if matcher is not None else None, SR)
+    res["speakers"] = pipeline.speakers
+    if args.auto_gender and not hasattr(tts, "synth_actor"):
+        pipeline.gender_voices = {"th": {"male": "th-TH-NiwatNeural", "female": "th-TH-PremwadeeNeural"},
+                                  "en": {"male": "en-US-GuyNeural", "female": "en-US-JennyNeural"}}[args.out_lang]
     if args.buffer and not args.fast:  # time to spare: each line waits up to 4 s for the next one (context)
         pipeline.lookahead = 4.0
     pipeline.actor_voice = bool(args.actor_voice) and hasattr(tts, "synth_actor")
@@ -535,6 +545,8 @@ def run_app(args, res):
         """'Change title': drop what's buffered from this movie, bring the browser back, and start a fresh
         buffer as soon as the user plays the next one."""
         view.play_start = None
+        if res.get("speakers") is not None:
+            res["speakers"].reset()  # new movie, new characters
         mixer.hold()  # silent, and nothing from before the next movie's start is played
         with delay.lock:
             delay.paused, delay._pause_src = False, None

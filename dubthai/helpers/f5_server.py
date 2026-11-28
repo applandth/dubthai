@@ -86,7 +86,8 @@ def main():
 
                 fix = sf.info(req["ref"]).duration + 0.05 + float(req["target"])
             wav = tts.infer(req["ref"], req["ref_text"], respell(req["text"], req.get("pauses") or ()), step=int(req.get("steps", 32)),
-                            speed=float(req.get("speed", 1.0)), fix_duration=fix)
+                            speed=float(req.get("speed", 1.0)), fix_duration=fix,
+                            cfg=float(req.get("cfg", 2.0)))
             wav = np.asarray(wav, np.float32)
             out.write(json.dumps({"n": int(len(wav))}).encode() + b"\n" + wav.tobytes())
         except Exception as e:

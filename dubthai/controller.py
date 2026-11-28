@@ -24,13 +24,14 @@ CHROME = [r"C:\Program Files\Google\Chrome\Application\chrome.exe",
 DEFAULTS = {
     "url": "https://www.netflix.com", "preset": "sub_en_th", "quality": "high", "voice": "",
     "strength": 100, "shift": 0.0, "dynamics": 70, "smooth": 50, "timbre": False, "remove_voice": True,
-    "actor_voice": True, "duck": 20, "buffer": 120, "fullscreen": True, "layout": "emu",
+    "actor_voice": True, "auto_gender": True, "duck": 20, "buffer": 120, "fullscreen": True, "layout": "emu",
 }
 # what the user wants, in their words -> (source, in_lang, out_lang)
 PRESETS = [
-    {"id": "sub_en_th", "title": "ซับอังกฤษ → พากย์ไทย", "desc": "แม่นที่สุด เปิดซับอังกฤษในเว็บ", "best": True,
+    {"id": "sub_en_th", "title": "ซับ + เสียงอังกฤษ → พากย์ไทย",
+     "desc": "คำจากซับ จังหวะและอารมณ์จากเสียงนักแสดง (เปิดซับในเว็บ)", "best": True,
      "run": ("ocr", "en", "th")},
-    {"id": "asr_en_th", "title": "เสียงอังกฤษ → พากย์ไทย", "desc": "ไม่มีซับ ฟังเสียงพูดแล้วแปล", "run": ("asr", "en", "th")},
+    {"id": "asr_en_th", "title": "เสียงอังกฤษ → พากย์ไทย", "desc": "ไม่มีซับ: AI ฟังเสียงพูดแล้วแปล", "run": ("asr", "en", "th")},
     {"id": "sub_th_th", "title": "ซับไทย → อ่านออกเสียง", "desc": "มีซับไทยอยู่แล้ว อยากฟังแทนอ่าน", "run": ("ocr", "th", "th")},
     {"id": "sub_th_en", "title": "ซับไทย → พากย์อังกฤษ", "desc": "ฝึกภาษาจากหนังไทย", "run": ("ocr", "th", "en")},
     {"id": "asr_th_en", "title": "เสียงไทย → พากย์อังกฤษ", "desc": "หนังไทยไม่มีซับ", "run": ("asr", "th", "en")},
@@ -208,6 +209,8 @@ class Controller:
                 args.append("--remove-voice")
             if c.get("actor_voice") and voice.startswith("f5:"):
                 args.append("--actor-voice")
+            if c.get("auto_gender"):
+                args.append("--auto-gender")
             self.embedded = mode == "app" and c["layout"] == "emu" and self.embed_hwnd
             if self.embedded:
                 args += ["--embed", str(self.embed_hwnd)]

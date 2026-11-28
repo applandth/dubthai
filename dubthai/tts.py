@@ -132,6 +132,7 @@ class F5TTS:
     """Same interface as EdgeTTS (synth / synth_fit / sr). Falls back to Edge if the model can't run."""
 
     MODEL_SR = 24000
+    steps, cfg = 32, 2.0  # diffusion steps (more = cleaner) / how strictly it follows the text (more = clearer)
 
     def __init__(self, name, sr=48000, fallback=None):
         import threading
@@ -185,6 +186,7 @@ class F5TTS:
                 req["seed"] = int(seed)
             if pauses:
                 req["pauses"] = list(pauses)
+            req["steps"], req["cfg"] = self.steps, self.cfg
             self.proc.stdin.write(json.dumps(req, ensure_ascii=False).encode("utf-8") + b"\n")
             self.proc.stdin.flush()
             head = json.loads(self.proc.stdout.readline() or b'{"error": "stopped"}')
@@ -206,7 +208,8 @@ class F5TTS:
                 self.failed = True
         return self.fallback.synth(text, rate, pitch) if self.fallback else np.zeros(0, np.float32)
 
-    def synth_actor(self, text, actor_audio, actor_text, seconds, seeds=(None,), judge=None, pauses=None):
+    def synth_actor(self, text, actor_audio, actor_text, seconds, seeds=(None,), judge=None, pauses=None,
+                    good=0.9):
         """Speak `text` the way the actor said their line: F5 copies voice, energy and emotion from the
         actor's own audio of this line, and makes it last `seconds` (the actor's timing)."""
         import tempfile
@@ -229,11 +232,15 @@ class F5TTS:
             for seed in seeds:  # several takes; an AI listener keeps the clearest one
                 takes.append(self._f5(text, 1.0, ref=path, ref_text=actor_text, target=seconds, seed=seed,
                                       pauses=pauses))
-                if judge is None or len(seeds) == 1:
+                if judge is None:
                     break
-                if judge.score(takes[-1], text, seconds) >= 0.97:  # already clear: no need for more takes
+                if judge.score(takes[-1], text, seconds) >= good:  # clear enough: no need for more takes
                     break
-            return takes[0] if len(takes) == 1 else max(takes, key=lambda a: judge.score(a, text, seconds))
+            if judge is None:
+                return takes[0]
+            best = max(takes, key=lambda a: judge.score(a, text, seconds))
+            self.last_score = judge.score(best, text, seconds)
+            return best
         except Exception as e:
             print(f"[tts] F5 actor voice error: {e!r}", flush=True)
             return None

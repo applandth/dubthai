@@ -111,7 +111,7 @@ class TranslatorProcess:
                 if self.closed:
                     return text  # shutting down: lines still in flight are dropped quietly
                 try:
-                    from .gpu import LOCK as GPU
+                    from .gpu import URGENT as GPU
 
                     with GPU:  # take turns with the voice / speech models (see gpu.py)
                         self.conn.send(("translate", (text, seconds, previous, after)))

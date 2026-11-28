@@ -322,6 +322,7 @@ class VoiceMatcher:
         self.dynamics = 0.7  # how much the dub follows the actor's loud/soft moments
         self.smooth = 0.5  # 0 = lively/quick, 1 = calm (pitch averaging + glide speed limit)
         self.level_ema = None  # running voice level across lines (semitones)
+        self.level_by_speaker = {}  # the same, per character (speaker id from speakers.py)
         from .prosody_tracker import ProsodyTracker
 
         # real-time tone of the film audio; keeps as much history as the audio buffer (covers a 2+ min delay)
@@ -383,6 +384,9 @@ class VoiceMatcher:
         n = len(meta["f0"])
         a_f0, a_db = self.tracker.window(play_at, n)
         recent = self.tracker.at(play_at - 0.5, span=3.0) or None
+        spk = meta.get("speaker") if isinstance(meta, dict) else None
+        if spk is not None:  # per character: never drag one person's voice level into the next
+            self.level_ema = self.level_by_speaker.get(spk)
         out, info = render_realtime(meta, a_f0, a_db, self.sr, strength=self.strength, shift_st=self.shift_st,
                                     dynamics=self.dynamics, fallback_f0=recent, smooth=self.smooth,
                                     level_hint=self.level_ema)
@@ -390,6 +394,8 @@ class VoiceMatcher:
             c = info["centre"]
             self.level_ema = c if self.level_ema is None or abs(c - self.level_ema) > 7 else \
                 0.6 * self.level_ema + 0.4 * c  # a big jump = another speaker: don't drag their level along
+            if spk is not None:
+                self.level_by_speaker[spk] = self.level_ema
         # overall level: as loud as the actor, but clearly audible over the ducked original
         r_out = speech_rms(out)
         v = a_db[a_db > max(-55.0, float(a_db.max()) - 30.0)]
@@ -458,6 +464,16 @@ class VoiceMatcher:
     def _embed(self, wav_ov):
         spec = self._spec(wav_ov)
         return self.model.ref_enc(spec.transpose(1, 2)).unsqueeze(-1)
+
+    def speaker_embedding(self, audio):
+        """Timbre fingerprint of a voice (who is speaking), or None if OpenVoice isn't loaded."""
+        if self.model is None:
+            return None
+        from .gpu import LOCK as GPU
+
+        with self.lock, GPU, self.torch.no_grad():
+            e = self._embed(_resample(np.asarray(audio, np.float32), self.sr, self.ov_sr))
+            return e.float().cpu().numpy().ravel()
 
     def convert_timbre(self, dub, ref):
         with self.lock, self.torch.no_grad():
