@@ -1,0 +1,17 @@
+# Python environments and caches (large; made by setup.bat)
+.venv/
+.venv_f5/
+__pycache__/
+*.pyc
+
+# Private: the dedicated Chrome profile holds your logins and cookies
+browser_profile/
+
+# Personal settings and test output
+settings.json
+samples/*
+!samples/test_en.mp4
+!samples/test_en.json
+!samples/test_th.mp4
+!samples/test_th.json
+*.log

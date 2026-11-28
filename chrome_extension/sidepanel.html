@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RTTLT พากย์ไทย</title>
+<link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <header>
+    <img src="icons/icon48.png" alt="" width="28" height="28">
+    <div>
+      <h1>พากย์ไทยอัตโนมัติ</h1>
+      <p class="sub">เสียงพากย์ AI จูนตามเสียงนักแสดง</p>
+    </div>
+  </header>
+
+  <!-- shown when the RTTLT program isn't running -->
+  <section id="offline" class="card warn" hidden>
+    <h2>ยังไม่ได้เปิดโปรแกรม RTTLT</h2>
+    <p>ดับเบิลคลิกไอคอน <b>"RTTLT พากย์เสียง"</b> บนเดสก์ท็อปก่อน แล้วรอสักครู่</p>
+    <button id="retry" class="secondary">ลองเชื่อมต่ออีกครั้ง</button>
+  </section>
+
+  <main id="online" hidden>
+    <section class="card" id="setupCard">
+      <h2>อยากได้แบบไหน</h2>
+      <select id="preset"></select>
+      <label class="row">
+        <span>เตรียมเสียงพากย์ล่วงหน้า</span>
+        <select id="buffer">
+          <option value="0">ไม่รอ</option>
+          <option value="60">1 นาที</option>
+          <option value="120" selected>2 นาที (แนะนำ)</option>
+          <option value="300">5 นาที</option>
+        </select>
+      </label>
+      <label class="row">
+        <span>เสียง AI</span>
+        <select id="voice"></select>
+      </label>
+      <button id="start" class="primary">▶ พากย์แท็บนี้</button>
+      <p class="hint">เปิดหน้าหนังในแท็บนี้ เปิดซับ แล้วกดปุ่ม จากนั้นกดเล่นวิดีโอ<br>
+        จอพากย์จะขึ้นมาทับตรงหน้าเว็บพอดี แผงนี้จะอยู่ข้างๆ ให้ปรับได้ตลอด</p>
+    </section>
+
+    <section class="card" id="runCard" hidden>
+      <div id="status">กำลังเริ่ม...</div>
+      <div class="bar"><div id="progress"></div></div>
+      <div class="buttons">
+        <button id="pause" class="secondary">⏸ หยุดชั่วคราว</button>
+        <button id="stop" class="danger">■ หยุดพากย์</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>ปรับเสียงพากย์</h2>
+      <p class="hint">ปรับระหว่างดูได้ ได้ยินผลทันที</p>
+      <div class="slider" data-key="strength" data-min="0" data-max="100" data-step="5" data-unit="%"
+           title="100% = ขึ้นลงตามนักแสดงทุกจังหวะ, 0% = เสียง AI เรียบๆ">
+        <span>จูนตามเสียงในหนัง</span><input type="range"><b></b></div>
+      <div class="slider" data-key="smooth" data-min="0" data-max="100" data-step="5" data-unit="%"
+           title="สูง = ค่อยๆ ไต่ขึ้นลงนุ่มนวล, ต่ำ = ตามนักแสดงไวขึ้น">
+        <span>ความนุ่มนวลของโทน</span><input type="range"><b></b></div>
+      <div class="slider" data-key="shift" data-min="-6" data-max="6" data-step="0.5" data-unit=""
+           title="ดันเสียงพากย์ให้สูงขึ้น (+) หรือต่ำลง (-)">
+        <span>โทนเสียง สูง/ต่ำ</span><input type="range"><b></b></div>
+      <div class="slider" data-key="dynamics" data-min="0" data-max="100" data-step="5" data-unit="%"
+           title="นักแสดงตะโกน เสียงพากย์ก็ดังขึ้น">
+        <span>ดัง-เบาตามอารมณ์</span><input type="range"><b></b></div>
+      <div class="slider" data-key="duck" data-min="0" data-max="60" data-step="5" data-unit="%"
+           title="ความดังของเสียงต้นฉบับขณะพากย์">
+        <span>เสียงต้นฉบับตอนพากย์</span><input type="range"><b></b></div>
+      <label class="check"><input type="checkbox" id="removeVoice"> ตัดเสียงพูดในหนังออก (เหลือเพลง + เสียงประกอบ)</label>
+      <label class="check"><input type="checkbox" id="timbre"> ก๊อปเนื้อเสียงนักแสดงด้วย (ทดลอง)</label>
+    </section>
+
+    <section class="card small">
+      <h2>ปุ่มลัดในจอพากย์</h2>
+      <p class="hint">Space หยุด/เล่น • ดับเบิลคลิก เต็มจอ • Esc ออกจากเต็มจอ<br>[ ] โทนเสียง • , . ความเข้มจูน • S ซับไทย • Q Q ปิด</p>
+    </section>
+  </main>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

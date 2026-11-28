@@ -1,0 +1,39 @@
+:root {
+  --bg: #15161a; --card: #1f2127; --line: #2e3138; --text: #ececf1; --muted: #9aa0ab;
+  --accent: #4cc2ff; --accent-ink: #062033; --danger: #ff6b6b; --ok: #3ccf6e;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 14px; background: var(--bg); color: var(--text);
+  font: 14px/1.5 "Leelawadee UI", "Segoe UI", system-ui, sans-serif;
+}
+header { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+h1 { font-size: 17px; margin: 0; }
+h2 { font-size: 14px; margin: 0 0 8px; }
+.sub, .hint { color: var(--muted); font-size: 12px; margin: 4px 0 0; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+.card.warn { border-color: #6b5200; }
+select, button { font: inherit; }
+select {
+  width: 100%; background: #2a2d35; color: var(--text); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 8px;
+}
+.row { display: grid; grid-template-columns: 1fr 1.2fr; gap: 8px; align-items: center; margin-top: 8px; }
+.row span { color: var(--muted); font-size: 13px; }
+button { border: 0; border-radius: 8px; padding: 9px 12px; cursor: pointer; font-weight: 600; }
+button.primary { width: 100%; margin-top: 12px; background: var(--accent); color: var(--accent-ink); font-size: 15px; padding: 11px; }
+button.secondary { background: #2f333c; color: var(--text); }
+button.danger { background: #3a2226; color: var(--danger); }
+button:disabled { opacity: .5; cursor: default; }
+.buttons { display: flex; gap: 8px; margin-top: 10px; }
+.buttons button { flex: 1; }
+#status { font-weight: 600; }
+.bar { height: 6px; background: #2a2d35; border-radius: 3px; margin-top: 8px; overflow: hidden; }
+#progress { height: 100%; width: 0; background: var(--ok); transition: width .5s; }
+.slider { display: grid; grid-template-columns: 1fr; gap: 2px; margin-top: 10px; }
+.slider span { font-size: 13px; color: var(--muted); }
+.slider input { width: 100%; accent-color: var(--accent); }
+.slider b { font-size: 12px; text-align: right; margin-top: -4px; }
+.check { display: flex; gap: 6px; align-items: center; margin-top: 12px; font-size: 13px; }
+.small .hint { font-size: 12px; }
