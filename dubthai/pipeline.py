@@ -69,7 +69,7 @@ class DubPipeline:
         many = self.best_of > 1 and self.judge is not None and self.inflight <= 3
         seeds = tuple(range(1, self.best_of + 1)) if many else (None,)
         out = self.tts.synth_actor(text, ref[0], ref[1], max(0.6, dur), seeds=seeds,
-                                   judge=self.judge if many else None)
+                                   judge=self.judge if many else None, pauses=getattr(utt, "pauses", None))
         if out is not None and len(out):
             # as loud as the actor was (their energy is part of the emotion), clearly above the music
             r_actor = float(np.sqrt(np.mean(ref[0] ** 2)) + 1e-6)
@@ -165,7 +165,8 @@ class DubPipeline:
             if actor is not None:
                 audio, voice_info = actor, ", เสียงตามอารมณ์นักแสดง"
             elif audio is None or (slot and len(audio) and length(th, audio) > slot * 1.08):
-                audio = self.tts.synth_fit(th, slot, max_rate=MAX_SPEEDUP)  # a little faster, never rushed
+                audio = self.tts.synth_fit(th, slot, max_rate=MAX_SPEEDUP,  # a little faster, never rushed
+                                           pauses=getattr(utt, "pauses", None))
             if len(audio) == 0:
                 self.tts_failures += 1
                 if self.tts_failures in (1, 5, 20):

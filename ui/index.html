@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DubThai</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+  <!-- ======================= navigation ======================= -->
+  <aside class="nav">
+    <div class="brand">
+      <div class="logo"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></svg></div>
+      <div><b>DubThai</b><small>พากย์ไทยอัตโนมัติ</small></div>
+    </div>
+    <button class="nav-item active" data-view="home"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z M10 9.5v5l4-2.5z"/></svg>ดูหนัง</button>
+    <button class="nav-item" data-view="watch" id="navWatch" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/></svg>กำลังพากย์</button>
+    <button class="nav-item" data-view="voice"><svg viewBox="0 0 24 24"><path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3z M6 11a6 6 0 0 0 12 0 M12 17v3"/></svg>เสียงพากย์</button>
+    <button class="nav-item" data-view="settings"><svg viewBox="0 0 24 24"><path d="M4 7h10 M18 7h2 M4 17h4 M12 17h8 M14 5v4 M8 15v4"/></svg>ตั้งค่า</button>
+    <button class="nav-item" data-view="system"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>ตรวจระบบ<span class="dot" id="sysDot"></span></button>
+    <button class="nav-item" data-view="log"><svg viewBox="0 0 24 24"><path d="M5 6h14 M5 10h14 M5 14h10 M5 18h7"/></svg>บันทึก</button>
+    <div class="nav-foot">
+      <div class="mini-status"><span class="pulse" id="miniPulse"></span><span id="miniStatus">พร้อม</span></div>
+      <small>Beta • ใช้ส่วนตัวเท่านั้น</small>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- ======================= top bar: saved settings ======================= -->
+    <header class="topbar">
+      <h1 id="viewTitle">ดูหนัง</h1>
+      <div class="profile">
+        <label>ชุดการตั้งค่า</label>
+        <select id="profileSel"><option value="">— ไม่ได้เลือก —</option></select>
+        <button class="ghost" id="profileSave" title="บันทึกการตั้งค่าตอนนี้เป็นชุดใหม่ หรือทับชุดที่เลือก">บันทึก</button>
+        <button class="ghost icon" id="profileDel" title="ลบชุดนี้">✕</button>
+      </div>
+    </header>
+
+    <!-- ======================= HOME ======================= -->
+    <section class="view active" id="view-home">
+      <div class="hero card">
+        <div class="hero-text">
+          <h2>ดูหนังแล้วได้เสียงพากย์ไทย</h2>
+          <p>เลือกเว็บ กดเริ่ม แล้วเลือกเรื่องใน Chrome ที่เปิดขึ้นมา ระบบจะเตรียมเสียงพากย์ให้เองทันทีที่หนังเริ่มเล่น</p>
+        </div>
+        <div class="url-row">
+          <input id="url" type="text" placeholder="วางลิงก์หนัง หรือเลือกเว็บด้านล่าง" spellcheck="false">
+          <button class="primary big" id="startBtn"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></svg>เริ่มดูพร้อมพากย์</button>
+        </div>
+        <div class="chips" id="sites"></div>
+      </div>
+
+      <h3 class="section">อยากได้แบบไหน</h3>
+      <div class="grid presets" id="presets"></div>
+
+      <div class="grid two">
+        <div class="card quick">
+          <h3>เสียงพากย์</h3>
+          <div id="quickVoice" class="voice-pill"></div>
+          <button class="link" data-goto="voice">เปลี่ยนเสียง และปรับโทน →</button>
+        </div>
+        <div class="card quick">
+          <h3>ใช้กับ Chrome ปกติของคุณ</h3>
+          <p class="muted">ติดตั้ง Chrome Extension แล้วกดพากย์จากแผงข้างหน้าเว็บได้เลย (โปรแกรมนี้ต้องเปิดไว้)</p>
+          <button class="ghost" id="extBtn">ติดตั้ง Extension</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= WATCH (all-in-one) ======================= -->
+    <section class="view" id="view-watch">
+      <div class="watch">
+        <div class="screen" id="screen">
+          <div class="screen-msg" id="screenMsg">
+            <div class="spinner"></div>
+            <b id="screenTitle">กำลังเตรียมระบบ</b>
+            <span id="screenSub">เลือกเรื่องในหน้าต่าง Chrome เปิดซับ แล้วกดเล่น</span>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="card status-card">
+            <div class="status-line"><span class="pulse live" id="livePulse"></span><b id="status">กำลังเตรียม...</b></div>
+            <div class="bar"><div id="progress"></div></div>
+            <div class="stats" id="stats"></div>
+          </div>
+          <div class="btn-grid">
+            <button class="primary" id="pauseBtn">⏸ หยุดชั่วคราว</button>
+            <button class="ghost" id="fsBtn">⛶ เต็มจอ</button>
+            <button class="ghost" id="newBtn">🎬 เปลี่ยนเรื่อง</button>
+            <button class="ghost" id="chromeBtn">แสดง/ซ่อน Chrome</button>
+          </div>
+          <div class="card">
+            <h4>ปรับเสียงพากย์ <span class="muted">ได้ยินผลทันที</span></h4>
+            <div class="sliders compact" data-sliders></div>
+            <div class="toggles compact" data-toggles></div>
+          </div>
+          <button class="danger wide" id="stopBtn">■ หยุดพากย์</button>
+          <p class="keys">Space หยุด/เล่น • ดับเบิลคลิก เต็มจอ • Esc ออก • N เปลี่ยนเรื่อง</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= VOICE ======================= -->
+    <section class="view" id="view-voice">
+      <h3 class="section">เลือกเสียง</h3>
+      <div class="grid voices" id="voices"></div>
+      <div class="grid two">
+        <div class="card">
+          <h3>โทนและอารมณ์</h3>
+          <div class="sliders" data-sliders></div>
+        </div>
+        <div class="card">
+          <h3>ตัวช่วยให้เหมือนจริง</h3>
+          <div class="toggles" data-toggles></div>
+          <p class="muted small">เพิ่มเสียงคนจริงของคุณเอง: ใส่ <code>ชื่อ.wav</code> (พูดไทย 2-8 วินาที) กับ <code>ชื่อ.txt</code>
+            (ข้อความที่พูด) ในโฟลเดอร์ voices <button class="link" id="voicesFolder">เปิดโฟลเดอร์</button></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= SETTINGS ======================= -->
+    <section class="view" id="view-settings">
+      <div class="grid two">
+        <div class="card">
+          <h3>เตรียมเสียงพากย์ล่วงหน้า</h3>
+          <p class="muted">ยิ่งนาน เสียงยิ่งดี: มีเวลาแปลโดยดูบริบท และอัดเสียงหลายรอบเลือกรอบที่ชัดที่สุด</p>
+          <div class="seg" id="bufferSeg"></div>
+        </div>
+        <div class="card">
+          <h3>แบบหน้าจอ</h3>
+          <div class="seg" id="layoutSeg"></div>
+          <label class="switch-row"><span>เปิดจอดูหนังแบบเต็มจอ (จอแยก)</span><input type="checkbox" class="switch" id="fullscreen"></label>
+        </div>
+        <div class="card">
+          <h3>ความเร็ว vs คุณภาพ</h3>
+          <div class="seg" id="qualitySeg"></div>
+        </div>
+        <div class="card">
+          <h3>เครื่องมือ</h3>
+          <div class="row-btns">
+            <button class="ghost" id="extBtn2">ติดตั้ง Chrome Extension</button>
+            <button class="ghost" id="fixAudio">Chrome ไม่มีเสียง? กดแก้</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= SYSTEM ======================= -->
+    <section class="view" id="view-system">
+      <div class="card">
+        <div class="row-head"><h3>ความพร้อมของเครื่อง</h3><button class="ghost" id="recheck">ตรวจใหม่</button></div>
+        <div id="checks" class="checks"></div>
+        <p class="muted small" id="dlText"></p>
+      </div>
+    </section>
+
+    <!-- ======================= LOG ======================= -->
+    <section class="view" id="view-log">
+      <div class="card log-card"><pre id="log"></pre></div>
+    </section>
+  </main>
+</div>
+
+<!-- dialogs -->
+<div class="modal" id="modal" hidden>
+  <div class="modal-box">
+    <h3 id="modalTitle"></h3>
+    <p id="modalText"></p>
+    <input id="modalInput" type="text" hidden>
+    <div class="modal-btns"><button class="ghost" id="modalCancel">ยกเลิก</button><button class="primary" id="modalOk">ตกลง</button></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

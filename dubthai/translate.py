@@ -12,12 +12,17 @@ RULES = {
     "th": [
         "This is one line of dialogue from a movie or TV show; it will be spoken aloud as a Thai voice-over.",
         "Use natural, everyday spoken Thai that a Thai dubbing artist would say, not literal or formal written Thai.",
-        "Translate idioms and slang by meaning (e.g. 'I was blown away' means amazed), never word by word.",
+        "Translate idioms and slang by meaning (e.g. 'I was blown away' means amazed), never word by word. "
+        "Replace foreign idioms, jokes and cultural references with what Thai people would naturally say in the "
+        "same situation, the way Thai movie dubbing does (e.g. 'break a leg' -> สู้ๆ นะ, "
+        "'piece of cake' -> ง่ายจะตาย, 'it's raining cats and dogs' -> ฝนตกหนักมาก).",
         "Do not add the polite particles ครับ, ค่ะ, คะ or นะคะ: the speaker's gender is unknown.",
         "Keep people's names, places and brands as they are pronounced, written in Thai script.",
         "Write it exactly the way it is spoken aloud, as a dubbing artist would read it: numbers, times, money "
         "and units in Thai words (9 -> เก้า, $20 -> ยี่สิบดอลลาร์), English names and words in Thai script as "
         "they are pronounced, no symbols, abbreviations or brackets.",
+        "Put a space between phrases where a Thai speaker would naturally pause or take a breath, "
+        "like Thai subtitles do; no space inside a phrase.",
         "Write it like a Thai dubbing script: short and easy to follow when heard once. Say the meaning "
         "briefly, cut filler words, repetition and details the viewer can already see.",
     ],

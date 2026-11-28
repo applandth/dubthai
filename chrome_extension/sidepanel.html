@@ -23,6 +23,14 @@
   </section>
 
   <main id="online" hidden>
+    <section class="card">
+      <h2>ชุดการตั้งค่า</h2>
+      <div class="buttons" style="margin-top:0">
+        <select id="profile"><option value="">— ไม่ได้เลือก —</option></select>
+        <button id="profileSave" class="secondary" style="flex:none">บันทึก</button>
+      </div>
+    </section>
+
     <section class="card" id="setupCard">
       <h2>อยากได้แบบไหน</h2>
       <select id="preset"></select>
@@ -73,6 +81,7 @@
       <div class="slider" data-key="duck" data-min="0" data-max="60" data-step="5" data-unit="%"
            title="ความดังของเสียงต้นฉบับขณะพากย์">
         <span>เสียงต้นฉบับตอนพากย์</span><input type="range"><b></b></div>
+      <label class="check"><input type="checkbox" id="actorVoice"> เสียงตามอารมณ์นักแสดง (เสียงคนจริง)</label>
       <label class="check"><input type="checkbox" id="removeVoice"> ตัดเสียงพูดในหนังออก (เหลือเพลง + เสียงประกอบ)</label>
       <label class="check"><input type="checkbox" id="timbre"> ก๊อปเนื้อเสียงนักแสดงด้วย (ทดลอง)</label>
     </section>

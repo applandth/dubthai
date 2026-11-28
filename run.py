@@ -395,11 +395,12 @@ def run_app(args, res):
 
     def encoder():
         while not state_stop.is_set():
-            if not enc_q:
+            try:
+                ts, frame = enc_q.popleft()
+            except IndexError:  # empty (the other worker took the last frame)
                 enc_evt.wait(0.05)
                 enc_evt.clear()
                 continue
-            ts, frame = enc_q.popleft()
             try:
                 view.check_black(ts, frame)
                 if view.crop:
@@ -557,6 +558,9 @@ def run_app(args, res):
                 if parts[0] == "quit":
                     state["quit"] = True
                     return
+                if parts[0] == "viewport" and len(parts) == 5:  # where the movie goes inside the app window
+                    res["viewport"] = tuple(int(float(v)) for v in parts[1:])
+                    continue
                 if parts[0] == "newtitle":
                     new_title()
                     continue
@@ -648,7 +652,8 @@ def run_app(args, res):
                browser_win=browser_win, buffer_mode=bool(args.buffer), fullscreen=args.fullscreen,
                dock=watcher.dock if args.extension_mode else None,
                dock_owner=(lambda: getattr(res.get("src"), "hwnd", None)) if args.extension_mode else None,
-               embed_parent=args.embed, on_new_title=new_title).run(should_exit, args.snapshot_dir)
+               embed_parent=args.embed, on_new_title=new_title,
+               embed_rect=lambda: res.get("viewport")).run(should_exit, args.snapshot_dir)
 
 
 if __name__ == "__main__":

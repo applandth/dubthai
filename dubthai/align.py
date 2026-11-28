@@ -13,6 +13,7 @@ import numpy as np
 VAD_SR = 16000
 PAD_BEFORE, PAD_AFTER = 0.5, 0.6  # s of audio looked at around the subtitle
 MIN_GAP = 0.3  # s of silence that separates two speakers / sentences
+PAUSE_MIN = 0.22  # s: a breath / pause inside a line that the dub should keep
 
 
 def split_parts(raw):
@@ -42,7 +43,7 @@ class SpeechAligner:
             return []
         step = sr // VAD_SR
         x16 = x[: len(x) // step * step].reshape(-1, step).mean(axis=1).astype(np.float32)
-        opts = VadOptions(threshold=0.45, min_speech_duration_ms=150, min_silence_duration_ms=int(MIN_GAP * 1000),
+        opts = VadOptions(threshold=0.45, min_speech_duration_ms=150, min_silence_duration_ms=int(PAUSE_MIN * 1000),
                           speech_pad_ms=60)
         with self.lock:
             ts = get_speech_timestamps(x16, opts)
@@ -66,8 +67,18 @@ class SpeechAligner:
         if len(parts) >= 2 and len(segs) >= 2:
             groups = self._group(segs, parts)
             if groups:
-                return [replace(utt, start=g[0], end=g[1], text=p) for p, g in zip(parts, groups)]
-        return [replace(utt, start=segs[0][0], end=segs[-1][1])]
+                return [self._with_pauses(replace(utt, start=g[0], end=g[1], text=p), segs)
+                        for p, g in zip(parts, groups)]
+        return [self._with_pauses(replace(utt, start=segs[0][0], end=segs[-1][1]), segs)]
+
+    @staticmethod
+    def _with_pauses(u, segs):
+        """Where the actor paused inside this line, as fractions of its length (the dub pauses there too)."""
+        length = max(1e-3, u.end - u.start)
+        u.pauses = [round(((a[1] + b[0]) / 2 - u.start) / length, 3)
+                    for a, b in zip(segs, segs[1:])
+                    if b[0] - a[1] >= PAUSE_MIN and u.start < a[1] and b[0] < u.end]
+        return u
 
     @staticmethod
     def _group(segs, parts):

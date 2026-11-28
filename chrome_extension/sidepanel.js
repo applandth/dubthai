@@ -13,7 +13,7 @@ const VOICES = {
        ["en-US-AvaNeural", "Ava (หญิง)"], ["en-US-AndrewNeural", "Andrew (ชาย)"]],
 };
 const $ = (id) => document.getElementById(id);
-let settings = { strength: 100, smooth: 50, shift: 0, dynamics: 70, duck: 20, timbre: false, remove_voice: true,
+let settings = { strength: 100, smooth: 50, shift: 0, dynamics: 70, duck: 20, timbre: false, remove_voice: true, actor_voice: true,
                  preset: "sub_en_th", buffer: 120, voice: "" };
 let running = false;
 let paused = false;
@@ -57,6 +57,24 @@ async function init() {
   $("buffer").value = String(settings.buffer);
   fillVoices();
   $("timbre").checked = !!settings.timbre;
+  $("actorVoice").checked = settings.actor_voice !== false;
+  $("actorVoice").addEventListener("change", () => {
+    settings.actor_voice = $("actorVoice").checked; save();
+    if (running) agent("/cmd", "POST", { cmd: `set actorvoice ${settings.actor_voice ? 1 : 0}` });
+  });
+  $("profile").addEventListener("change", async () => {
+    const name = $("profile").value;
+    if (!name) return;
+    const r = await agent("/profile/load", "POST", { name });
+    if (r && r.ok) { applyAppSettings(r.settings); }
+  });
+  $("profileSave").addEventListener("click", async () => {
+    const name = prompt("ตั้งชื่อชุดการตั้งค่า (ชื่อเดิม = บันทึกทับ)", $("profile").value || "");
+    if (!name) return;
+    await agent("/settings", "POST", appSettings());
+    await agent("/profile/save", "POST", { name });
+    lastProfiles = ""; refresh();
+  });
   $("removeVoice").checked = settings.remove_voice !== false;
   $("removeVoice").addEventListener("change", () => {
     settings.remove_voice = $("removeVoice").checked; save();
@@ -99,6 +117,25 @@ async function init() {
   setInterval(refresh, 1000);
 }
 
+let lastProfiles = "";
+
+function appSettings() {  // this panel's settings in the program's units
+  return { preset: settings.preset, buffer: settings.buffer, voice: settings.voice, strength: settings.strength,
+           smooth: settings.smooth, shift: settings.shift, dynamics: settings.dynamics, duck: settings.duck,
+           timbre: settings.timbre, remove_voice: settings.remove_voice, actor_voice: settings.actor_voice };
+}
+
+function applyAppSettings(a) {  // a profile chosen here or in the program -> show it here too
+  for (const k of Object.keys(appSettings())) if (a[k] !== undefined && a[k] !== "") settings[k] = a[k];
+  save();
+  $("preset").value = settings.preset; $("buffer").value = String(settings.buffer); fillVoices();
+  $("timbre").checked = !!settings.timbre; $("removeVoice").checked = !!settings.remove_voice;
+  $("actorVoice").checked = !!settings.actor_voice;
+  document.querySelectorAll(".slider").forEach((el) => {
+    const input = el.querySelector("input"); input.value = settings[el.dataset.key]; sliderText(el, Number(input.value));
+  });
+}
+
 async function start() {
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   if (!tab) return;
@@ -116,6 +153,12 @@ async function refresh() {
   $("offline").hidden = !!st;
   $("online").hidden = !st;
   if (!st) return;
+  const profiles = st.profiles || [];
+  if (profiles.join() !== lastProfiles) {
+    lastProfiles = profiles.join();
+    $("profile").innerHTML = '<option value="">— ไม่ได้เลือก —</option>' + profiles.map((n) => `<option>${n}</option>`).join("");
+    $("profile").value = (st.settings && st.settings.profile) || "";
+  }
   const f5 = st.f5_voices || [];
   if (f5.join() !== f5Voices.join()) { f5Voices = f5; fillVoices(); }
   running = st.running;

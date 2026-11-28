@@ -91,7 +91,7 @@ class EdgeTTS:
             time.sleep(0.3 * (attempt + 1))
         raise RuntimeError(last or "no audio")
 
-    def synth(self, text, rate=0, pitch=0, voices=None):
+    def synth(self, text, rate=0, pitch=0, voices=None, pauses=None):
         if not any(ch.isalnum() for ch in text):
             return np.zeros(0, np.float32)
         try:
@@ -101,7 +101,7 @@ class EdgeTTS:
             return np.zeros(0, np.float32)
         return trim_silence(decode_audio_bytes(data, self.sr), self.sr) if data else np.zeros(0, np.float32)
 
-    def synth_fit(self, text, slot=None, max_rate=50, pitch=0, voices=None):
+    def synth_fit(self, text, slot=None, max_rate=50, pitch=0, voices=None, pauses=None):
         """Synthesize; if longer than the original line (slot seconds), speak faster to fit."""
         a = self.synth(text, 0, pitch, voices)
         if slot and slot > 0.3 and len(a):
@@ -169,7 +169,7 @@ class F5TTS:
         # x1.25: F5 adds natural pauses at spaces / phrase ends (measured: real length 1.16-1.37x the plain ratio)
         return 1.25 * self.ref_dur * len(text.replace(" ", "")) / self.ref_chars
 
-    def _f5(self, text, speed, ref=None, ref_text=None, target=None, seed=None):
+    def _f5(self, text, speed, ref=None, ref_text=None, target=None, seed=None, pauses=None):
         import json
 
         from scipy.signal import resample_poly
@@ -183,6 +183,8 @@ class F5TTS:
                 req["target"] = round(float(target), 3)
             if seed is not None:
                 req["seed"] = int(seed)
+            if pauses:
+                req["pauses"] = list(pauses)
             self.proc.stdin.write(json.dumps(req, ensure_ascii=False).encode("utf-8") + b"\n")
             self.proc.stdin.flush()
             head = json.loads(self.proc.stdout.readline() or b'{"error": "stopped"}')
@@ -193,18 +195,18 @@ class F5TTS:
         w = resample_poly(w, self.sr // 1000, self.MODEL_SR // 1000).astype(np.float32)
         return trim_silence(w, self.sr)
 
-    def synth(self, text, rate=0, pitch=0, voices=None):
+    def synth(self, text, rate=0, pitch=0, voices=None, pauses=None):
         if not any(ch.isalnum() for ch in text):
             return np.zeros(0, np.float32)
         if not self.failed:
             try:
-                return self._f5(text, 1.0 + rate / 100.0)
+                return self._f5(text, 1.0 + rate / 100.0, pauses=pauses)
             except Exception as e:
                 print(f"[tts] F5 error: {e!r} - ใช้เสียง Edge แทน", flush=True)
                 self.failed = True
         return self.fallback.synth(text, rate, pitch) if self.fallback else np.zeros(0, np.float32)
 
-    def synth_actor(self, text, actor_audio, actor_text, seconds, seeds=(None,), judge=None):
+    def synth_actor(self, text, actor_audio, actor_text, seconds, seeds=(None,), judge=None, pauses=None):
         """Speak `text` the way the actor said their line: F5 copies voice, energy and emotion from the
         actor's own audio of this line, and makes it last `seconds` (the actor's timing)."""
         import tempfile
@@ -225,7 +227,8 @@ class F5TTS:
         try:
             takes = []
             for seed in seeds:  # several takes; an AI listener keeps the clearest one
-                takes.append(self._f5(text, 1.0, ref=path, ref_text=actor_text, target=seconds, seed=seed))
+                takes.append(self._f5(text, 1.0, ref=path, ref_text=actor_text, target=seconds, seed=seed,
+                                      pauses=pauses))
                 if judge is None or len(seeds) == 1:
                     break
                 if judge.score(takes[-1], text, seconds) >= 0.97:  # already clear: no need for more takes
@@ -240,13 +243,13 @@ class F5TTS:
             except OSError:
                 pass
 
-    def synth_fit(self, text, slot=None, max_rate=50, pitch=0, voices=None):
+    def synth_fit(self, text, slot=None, max_rate=50, pitch=0, voices=None, pauses=None):
         """One synthesis at the right pace: as natural as possible, a little faster only if needed to fit."""
         rate = 0
         if slot and slot > 0.3:
             need = self.natural_seconds(text) / slot
             rate = int(min(max_rate, max(0.0, (need - 1.0) * 100)))
-        return self.synth(text, rate, pitch)
+        return self.synth(text, rate, pitch, pauses=pauses)
 
     def close(self):
         try:

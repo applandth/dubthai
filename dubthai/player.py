@@ -106,7 +106,8 @@ def pad_to_aspect(img, w, h):
 class Player:
     def __init__(self, vbuf, delay, mixer, pipeline, view=None, title="DubThai - dub player", show_subs=True,
                  browser=None, matcher=None, browser_win=None, buffer_mode=False, fullscreen=False,
-                 dock=None, embed_parent=0, dock_owner=None, on_new_title=None):
+                 dock=None, embed_parent=0, dock_owner=None, on_new_title=None, embed_rect=None):
+        self.embed_rect = embed_rect  # app window tells where the movie area is (x, y, w, h) inside it
         self.on_new_title = on_new_title
         self.dock, self.embed_parent, self.dock_owner = dock, embed_parent, dock_owner  # see _place()
         self.vbuf, self.delay, self.mixer, self.pipeline, self.title = vbuf, delay, mixer, pipeline, title
@@ -207,11 +208,23 @@ class Player:
                 self._strip_frame(child=True)
                 u.SetParent(hwnd, self.embed_parent)
                 state["embedded"] = True
-            r = wintypes.RECT()
-            u.GetClientRect(self.embed_parent, ctypes.byref(r))
-            if (r.right, r.bottom) != state.get("size"):
-                state["size"] = (r.right, r.bottom)
-                u.SetWindowPos(hwnd, 0, 0, 0, r.right, r.bottom, 0x0004 | 0x0010)  # NOZORDER|NOACTIVATE
+            box = self.embed_rect() if self.embed_rect else None
+            if box is None:
+                r = wintypes.RECT()
+                u.GetClientRect(self.embed_parent, ctypes.byref(r))
+                box = (0, 0, r.right, r.bottom)
+            x, y, w, h = box
+            if w < 2 or h < 2:  # the app shows another page: hide the movie
+                if state.get("shown", True):
+                    u.ShowWindow(hwnd, 0)
+                    state["shown"] = False
+                return
+            if not state.get("shown", True):
+                u.ShowWindow(hwnd, 4)  # SW_SHOWNOACTIVATE
+                state["shown"] = True
+            if box != state.get("box"):
+                state["box"], state["size"] = box, (w, h)
+                u.SetWindowPos(hwnd, 0, x, y, w, h, 0x0010)  # HWND_TOP (above the web view), NOACTIVATE
         elif self.dock is not None and not self.full:
             rect = self.dock()
             owner = self.dock_owner() if self.dock_owner else None
