@@ -28,6 +28,7 @@ DEFAULTS = {
     # helpers that each can be switched on/off to compare (see FEATURES)
     "pause_marks": True, "pronounce": True, "eq": True, "speakers": True, "best_of": True, "align": True,
     "lookahead": True, "buffer": 120, "fullscreen": True, "layout": "emu",
+    "thai_subs": True, "hide_web_subs": False,  # yellow translated subtitle / the site's own subtitle
 }
 # what the user wants, in their words -> (source, in_lang, out_lang)
 PRESETS = [
@@ -68,7 +69,8 @@ STEPS = {"step 1/4": 15, "step 2/4": 45, "step 3/4": 65, "step 4/4": 85, "[ready
 LIVE = {"strength": ("strength", lambda v: v / 100), "smooth": ("smooth", lambda v: v / 100),
         "shift": ("shift", float), "dynamics": ("dynamics", lambda v: v / 100), "duck": ("duck", lambda v: v / 100),
         "timbre": ("timbre", lambda v: int(bool(v))), "remove_voice": ("removevoice", lambda v: int(bool(v))),
-        "actor_voice": ("actorvoice", lambda v: int(bool(v)))}
+        "actor_voice": ("actorvoice", lambda v: int(bool(v))), "thai_subs": ("thaisubs", lambda v: int(bool(v))),
+        "hide_web_subs": ("websubs", lambda v: int(not v))}
 # setting -> engine helper name (switchable live with "feature <name> 0/1")
 FEATURES = {"pause_marks": "pause_marks", "pronounce": "pronounce", "eq": "eq", "speakers": "speakers",
             "best_of": "best_of", "align": "align", "lookahead": "lookahead"}
@@ -221,6 +223,9 @@ class Controller:
             if c.get("auto_gender"):
                 args.append("--auto-gender")
             args += ["--features", ",".join(f"{FEATURES[k]}={int(bool(c.get(k, True)))}" for k in FEATURES)]
+            args += ["--thai-subs", "1" if c.get("thai_subs", True) else "0"]
+            if c.get("hide_web_subs"):
+                args.append("--hide-web-subs")
             if c.get("f5_model") in ("v1", "v2"):
                 args += ["--f5-model", c["f5_model"]]
             self.embedded = mode == "app" and c["layout"] == "emu" and self.embed_hwnd
@@ -540,8 +545,10 @@ class Controller:
         names = {v[0]: k for k, v in LIVE.items()}
         if len(parts) == 3 and parts[0] == "set" and parts[1] in names:
             key, v = names[parts[1]], float(parts[2])
-            if key in ("timbre", "remove_voice", "actor_voice"):
+            if key in ("timbre", "remove_voice", "actor_voice", "thai_subs"):
                 v = bool(v)
+            elif key == "hide_web_subs":
+                v = not bool(v)
             elif key != "shift":
                 v = v * 100
             self.update({key: v})

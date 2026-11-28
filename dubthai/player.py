@@ -1,55 +1,32 @@
 """Delayed video window with Thai subtitle overlay and keyboard controls."""
 import os
 import time
-import unicodedata
 
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
-from . import diag
+from . import diag, thai_text
 
 FONT_CANDIDATES = [r"C:\Windows\Fonts\LeelawUI.ttf", r"C:\Windows\Fonts\leelawad.ttf",
                    r"C:\Windows\Fonts\tahoma.ttf", "/usr/share/fonts/truetype/tlwg/Garuda.ttf"]
-THAI_MARKS = set(range(0x0E31, 0x0E32)) | set(range(0x0E34, 0x0E3B)) | set(range(0x0E47, 0x0E4F))
 
 
 class ThaiSubtitle:
+    """Yellow Thai subtitle at the top of the picture (the film's own subtitle stays visible at the bottom).
+    Drawn with thai_text so vowels and tone marks sit in the right place."""
+
     def __init__(self):
         self.path = next((p for p in FONT_CANDIDATES if os.path.exists(p)), None)
         self.cache = {}
-
-    def _wrap(self, text, font, maxw):
-        lines, line = [], ""
-        for ch in text:
-            if font.getlength(line + ch) > maxw and line and ord(ch) not in THAI_MARKS and not unicodedata.combining(ch):
-                sp = line.rfind(" ")
-                if sp > len(line) // 2:
-                    lines.append(line[:sp])
-                    line = line[sp + 1:]
-                else:
-                    lines.append(line)
-                    line = ""
-            line += ch
-        if line:
-            lines.append(line)
-        return lines[-3:]
 
     def render(self, text, frame_w):
         key = (text, frame_w)
         if key in self.cache:
             return self.cache[key]
         size = max(20, frame_w // 34)
-        font = ImageFont.truetype(self.path, size) if self.path else ImageFont.load_default()
-        lines = self._wrap(text, font, frame_w * 0.9)
-        lh = int(size * 1.5)
-        w = int(max(font.getlength(l) for l in lines)) + 20
-        img = Image.new("RGBA", (w, lh * len(lines) + 10), (0, 0, 0, 0))
-        d = ImageDraw.Draw(img)
-        for n, l in enumerate(lines):
-            x = (w - font.getlength(l)) / 2
-            d.text((x, 5 + n * lh), l, font=font, fill=(255, 235, 60, 255), stroke_width=3, stroke_fill=(0, 0, 0, 255))
-        arr = np.array(img)[:, :, [2, 1, 0, 3]]  # RGBA -> BGRA
+        lines = thai_text.wrap(text, size, frame_w * 0.9, bold=True)
+        arr = thai_text.render_lines(lines, size, stroke=max(2, size // 12), bold=True)
         if len(self.cache) > 50:
             self.cache.clear()
         self.cache[key] = arr
@@ -57,14 +34,9 @@ class ThaiSubtitle:
 
     def draw(self, frame, text, top=0):
         sub = self.render(text, frame.shape[1])
-        h, w = sub.shape[:2]
         fh, fw = frame.shape[:2]
-        y, x = max(top, int(fh * 0.06)), max(0, (fw - w) // 2)  # top of frame, so original subs stay visible
-        h, w = min(h, fh - y), min(w, fw - x)
-        a = sub[:h, :w, 3:4].astype(np.float32) / 255.0
-        roi = frame[y:y + h, x:x + w].astype(np.float32)
-        frame[y:y + h, x:x + w] = (roi * (1 - a) + sub[:h, :w, :3] * a).astype(np.uint8)
-        return frame
+        y, x = max(top, int(fh * 0.04)), max(0, (fw - sub.shape[1]) // 2)  # top of frame: original subs stay visible
+        return thai_text.blend(frame, sub, x, y)
 
 
 # Thai Kedmanee keyboard: the same physical keys give Thai letters, so map them back to the shortcut keys
@@ -136,17 +108,21 @@ class Player:
         if key in self._bar_cache:
             return self._bar_cache[key]
         size = max(14, width // 70)
-        font = ImageFont.truetype(self.subs.path, size) if self.subs.path else ImageFont.load_default()
-        big = ImageFont.truetype(self.subs.path, int(size * 1.25)) if self.subs.path else font
         h = int(size * 1.9 * len(lines) + size)
-        img = Image.new("RGBA", (width, h), (0, 0, 0, 170))
-        d = ImageDraw.Draw(img)
+        arr = np.zeros((h, width, 4), np.uint8)
+        arr[:, :, 3] = 170
         y = size // 2
         for i, line in enumerate(lines):
-            f = big if i == 0 else font
-            d.text((size, y), line, font=f, fill=(255, 255, 255, 255) if i == 0 else (205, 205, 215, 255))
+            px = int(size * 1.25) if i == 0 else size
+            col = (255, 255, 255) if i == 0 else (205, 205, 215)
+            t = thai_text.render_lines([line], px, fill=col, stroke=0, bold=i == 0, align="left")
+            th, tw = min(t.shape[0], h - y), min(t.shape[1], width - size)
+            if th > 0 and tw > 0:
+                a = t[:th, :tw, 3:4].astype(np.float32) / 255.0
+                roi = arr[y:y + th, size:size + tw]
+                roi[:, :, :3] = (roi[:, :, :3] * (1 - a) + t[:th, :tw, :3] * a).astype(np.uint8)
+                roi[:, :, 3] = np.maximum(roi[:, :, 3], t[:th, :tw, 3])
             y += int(size * 1.9)
-        arr = np.array(img)[:, :, [2, 1, 0, 3]]
         if len(self._bar_cache) > 30:
             self._bar_cache.clear()
         self._bar_cache[key] = arr
@@ -305,12 +281,10 @@ class Player:
         img = Image.new("RGB", (w, h), (12, 12, 16))
         d = ImageDraw.Draw(img)
         fs = max(22, w // 34)
-        font = ImageFont.truetype(self.subs.path, fs) if self.subs.path else ImageFont.load_default()
-        small = ImageFont.truetype(self.subs.path, int(fs * 0.62)) if self.subs.path else font
         y = h // 2 - int(fs * 1.6) - (fs if progress is not None else 0)
+        texts = []
         for i, line in enumerate(lines):
-            f = font if i == 0 else small
-            d.text((w / 2, y), line, font=f, fill=(255, 255, 255) if i == 0 else (180, 180, 190), anchor="mm")
+            texts.append((line, fs if i == 0 else int(fs * 0.62), (255, 255, 255) if i == 0 else (180, 180, 190), y))
             y += int((fs if i == 0 else fs * 0.62) * 1.6)
         if progress is not None:
             bw, bh = int(w * 0.6), max(10, h // 60)
@@ -318,7 +292,10 @@ class Player:
             d.rounded_rectangle([x0, y0, x0 + bw, y0 + bh], radius=bh // 2, fill=(50, 50, 60))
             d.rounded_rectangle([x0, y0, x0 + max(bh, int(bw * min(1.0, progress))), y0 + bh], radius=bh // 2,
                                 fill=(80, 200, 120))
-        return np.array(img)[:, :, ::-1].copy()
+        out = np.array(img)[:, :, ::-1].copy()
+        for line, px, col, ty in texts:
+            thai_text.put_text(out, line, px, (w / 2, ty), color=col, anchor="mm", bold=px == fs)
+        return out
 
     def _toggle_pause(self):
         now = time.monotonic()

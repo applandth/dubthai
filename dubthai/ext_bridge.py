@@ -34,6 +34,9 @@ class ExtBridge(BrowserWatcher):
     def youtube_caption_fix(self):
         self.commands.append("ytfix")
 
+    def web_subs(self, show):
+        self.commands.append("subs1" if show else "subs0")
+
     def run(self):
         bridge = self
 

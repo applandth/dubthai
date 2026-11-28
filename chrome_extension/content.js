@@ -11,6 +11,23 @@
     ".vjs-text-track-cue", ".shaka-text-container span",
   ];
 
+  // hide the site's own subtitles in the picture (opacity only: the text stays readable for translation)
+  const HIDE_SUBS_CSS = ".ytp-caption-window-container,.player-timedtext-text-container,.dss-subtitle-renderer-wrapper," +
+    '.dss-subtitle-renderer-cue,[data-testid="cueBoxRowTextCue"],.atvwebplayersdk-captions-overlay,' +
+    ".vjs-text-track-display,.shaka-text-container{opacity:0!important}" +
+    "video::cue{color:transparent!important;background:transparent!important;text-shadow:none!important}";
+
+  function webSubs(show) {
+    let s = document.getElementById("dubthai-hide-subs");
+    if (show) { if (s) s.remove(); return; }
+    if (!s) {
+      s = document.createElement("style");
+      s.id = "dubthai-hide-subs";
+      s.textContent = HIDE_SUBS_CSS;
+      (document.head || document.documentElement).appendChild(s);
+    }
+  }
+
   function mainVideo() {
     let best = null, area = 0;
     for (const v of document.querySelectorAll("video")) {
@@ -47,12 +64,14 @@
       imgsub: !!document.querySelector(".image-based-timed-text image, .image-based-timed-text img"),
       ow: outerWidth, oh: outerHeight, iw: innerWidth, ih: innerHeight, sx: screenX, sy: screenY,
       fs: !!document.fullscreenElement, vis: document.visibilityState,
+      hs: !!document.getElementById("dubthai-hide-subs"),
     };
   }
 
   function run(cmd) {
     const v = mainVideo();
     if (cmd === "ytfix") return window.postMessage({ dubthai: "ytfix" }, "*");
+    if (cmd === "subs0" || cmd === "subs1") return webSubs(cmd === "subs1");
     if (!v) return;
     if (cmd === "pause") v.pause();
     else if (cmd === "play") v.play().catch(() => {});
@@ -71,7 +90,9 @@
 
   setInterval(async () => { // am I the tab being dubbed?
     const r = await send({ type: "amIActive" });
+    const was = active;
     active = !!(r && r.active);
+    if (was && !active) webSubs(true); // dubbing stopped: give the site its subtitles back
   }, 1000);
 
   setInterval(async () => {

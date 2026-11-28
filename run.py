@@ -52,6 +52,9 @@ def parse():
     ap.add_argument("--keep-browser", action="store_true", help="don't close the launched browser on exit")
     ap.add_argument("--show-browser", action="store_true", help="don't hide the browser once playback starts")
     ap.add_argument("--fullscreen", action="store_true", help="open the buffer screen full screen")
+    ap.add_argument("--thai-subs", type=int, default=1, help="1 = show the yellow translated subtitle, 0 = hide")
+    ap.add_argument("--hide-web-subs", action="store_true",
+                    help="hide the site's own subtitles in the picture (still read for translation)")
     ap.add_argument("--extension-mode", action="store_true",
                     help="driven by the DubThai Chrome extension: dub the tab you're watching in your own Chrome")
     ap.add_argument("--embed", type=int, default=0,
@@ -513,6 +516,7 @@ def run_app(args, res):
         view.video_ok = False  # until the watcher finds the playing video
         watcher = BrowserWatcher(args.cdp_port, view,
                                  on_caption=recognizer.push_dom if args.source == "ocr" else None)
+        watcher.hide_web_subs = args.hide_web_subs
         if not args.show_browser:
             def on_first_play():
                 browser_win.hide()
@@ -528,6 +532,7 @@ def run_app(args, res):
         args.mode = "window"
         view.extension = True
         watcher = ExtBridge(view, on_caption=recognizer.push_dom if args.source == "ocr" else None)
+        watcher.hide_web_subs = args.hide_web_subs
         view.video_ok = False
         routers = [PidRouter(pid, args.route_device) for pid in main_pids("chrome.exe")]
         res["pid_routers"] = routers
@@ -652,6 +657,13 @@ def run_app(args, res):
                         mixer.duck = max(0.0, min(1.0, val))
                     elif name == "removevoice":
                         mixer.use_separator = bool(val)
+                    elif name == "thaisubs":
+                        if res.get("player") is not None:
+                            res["player"].show_subs = bool(val)
+                        res["thai_subs"] = bool(val)
+                    elif name == "websubs":  # 1 = show the site's own subtitles, 0 = hide them
+                        if watcher is not None:
+                            watcher.hide_web_subs = not bool(val)
                     elif name == "actorvoice":
                         pipeline.actor_voice = bool(val) and hasattr(tts, "synth_actor")
                     if name in ("strength", "shift", "dynamics", "smooth"):
@@ -699,12 +711,15 @@ def run_app(args, res):
 
         if args.snapshot_dir:
             os.makedirs(args.snapshot_dir, exist_ok=True)
-        Player(vbuf, delay, mixer, pipeline, view=view, browser=watcher, matcher=matcher,
+        player = Player(vbuf, delay, mixer, pipeline, view=view, browser=watcher, matcher=matcher,
+               show_subs=res.get("thai_subs", bool(args.thai_subs)),
                browser_win=browser_win, buffer_mode=bool(args.buffer), fullscreen=args.fullscreen,
                dock=watcher.dock if args.extension_mode else None,
                dock_owner=(lambda: getattr(res.get("src"), "hwnd", None)) if args.extension_mode else None,
                embed_parent=args.embed, on_new_title=new_title,
-               embed_rect=lambda: res.get("viewport")).run(should_exit, args.snapshot_dir)
+               embed_rect=lambda: res.get("viewport"))
+        res["player"] = player
+        player.run(should_exit, args.snapshot_dir)
 
 
 if __name__ == "__main__":

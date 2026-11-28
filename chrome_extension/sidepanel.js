@@ -20,6 +20,7 @@ const HELPERS = [
   ["auto_gender", "เสียงชาย/หญิงตามตัวละคร (Microsoft)"],
 ];
 let settings = { strength: 100, smooth: 50, shift: 0, dynamics: 70, duck: 20, timbre: false, remove_voice: true, actor_voice: true, f5_model: "v1",
+                 thai_subs: true, hide_web_subs: false,
                  pause_marks: true, pronounce: true, speakers: true, align: true, eq: true, best_of: true,
                  lookahead: true, auto_gender: true,
                  preset: "sub_en_th", buffer: 120, voice: "" };
@@ -96,6 +97,14 @@ async function init() {
     await agent("/profile/save", "POST", { name });
     lastProfiles = ""; refresh();
   });
+  $("thaiSubs").checked = settings.thai_subs !== false;
+  $("hideWebSubs").checked = !!settings.hide_web_subs;
+  for (const [id, key] of [["thaiSubs", "thai_subs"], ["hideWebSubs", "hide_web_subs"]]) {
+    $(id).addEventListener("change", () => {
+      settings[key] = $(id).checked; save();
+      agent("/settings", "POST", { [key]: settings[key] });  // applies live while dubbing
+    });
+  }
   $("removeVoice").checked = settings.remove_voice !== false;
   $("removeVoice").addEventListener("change", () => {
     settings.remove_voice = $("removeVoice").checked; save();
@@ -144,7 +153,8 @@ function appSettings() {  // this panel's settings in the program's units
   const out = { preset: settings.preset, buffer: settings.buffer, voice: settings.voice, strength: settings.strength,
            smooth: settings.smooth, shift: settings.shift, dynamics: settings.dynamics, duck: settings.duck,
            timbre: settings.timbre, remove_voice: settings.remove_voice, actor_voice: settings.actor_voice,
-           f5_model: settings.f5_model };
+           f5_model: settings.f5_model, thai_subs: settings.thai_subs !== false,
+           hide_web_subs: !!settings.hide_web_subs };
   for (const [k] of HELPERS) out[k] = settings[k] !== false;
   return out;
 }
@@ -155,6 +165,7 @@ function applyAppSettings(a) {  // a profile chosen here or in the program -> sh
   $("preset").value = settings.preset; $("buffer").value = String(settings.buffer); fillVoices();
   $("timbre").checked = !!settings.timbre; $("removeVoice").checked = !!settings.remove_voice;
   $("actorVoice").checked = !!settings.actor_voice;
+  $("thaiSubs").checked = settings.thai_subs !== false; $("hideWebSubs").checked = !!settings.hide_web_subs;
   document.querySelectorAll("[data-helper]").forEach((el) => { el.checked = settings[el.dataset.helper] !== false; });
   $("f5model").value = settings.f5_model || "v1";
   document.querySelectorAll(".slider").forEach((el) => {

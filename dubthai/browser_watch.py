@@ -25,8 +25,27 @@ if(!cap && bv){for(const t of bv.textTracks||[]){ if(t.mode==='showing' && t.act
 const imgsub=!!document.querySelector('.image-based-timed-text image, .image-based-timed-text img');
 return {v: best ? [best.left,best.top,best.width,best.height] : null, playing: bv ? !bv.paused : false,
   host: location.hostname, path: location.pathname, imgsub: imgsub,
-  ow:outerWidth, oh:outerHeight, iw:innerWidth, ih:innerHeight, vis:document.visibilityState, cap:cap||''};
+  ow:outerWidth, oh:outerHeight, iw:innerWidth, ih:innerHeight, vis:document.visibilityState, cap:cap||'',
+  hs:!!document.getElementById('dubthai-hide-subs')};
 })()"""
+
+
+# Hide the site's own subtitles in the picture (opacity only: the text stays readable for translation).
+# Picture-based subtitles (Netflix image subs) are left alone: they are read from the picture.
+HIDE_SUBS_CSS = (".ytp-caption-window-container,.player-timedtext-text-container,.dss-subtitle-renderer-wrapper,"
+                 ".dss-subtitle-renderer-cue,[data-testid=\"cueBoxRowTextCue\"],.atvwebplayersdk-captions-overlay,"
+                 ".vjs-text-track-display,.shaka-text-container{opacity:0!important}"
+                 "video::cue{color:transparent!important;background:transparent!important;text-shadow:none!important}")
+
+
+def web_subs_js(show):
+    import json
+
+    return ("(()=>{let s=document.getElementById('dubthai-hide-subs');"
+            + ("if(s)s.remove();" if show else
+               "if(!s){s=document.createElement('style');s.id='dubthai-hide-subs';s.textContent="
+               + json.dumps(HIDE_SUBS_CSS) + ";(document.head||document.documentElement).appendChild(s);}")
+            + "})()")
 
 
 # Pages where a playing video is the movie the user chose (not a trailer playing by itself while browsing).
@@ -146,6 +165,12 @@ class BrowserWatcher(threading.Thread):
         self.stop_evt = threading.Event()
         self.connected = False
 
+    hide_web_subs = False  # hide the site's own subtitles (the dub + Thai subtitle replace them)
+    _last_hs = 0.0
+
+    def web_subs(self, show):
+        threading.Thread(target=self.cdp.eval, args=(web_subs_js(show),), daemon=True).start()
+
     def control(self, action):
         """Remote control for the page's video from the dub player window."""
         js = {
@@ -238,5 +263,8 @@ class BrowserWatcher(threading.Thread):
             # YouTube quirk: CC button shows ON but the captions module isn't loaded -> nothing rendered
             self._last_yt_fix = t0
             self.youtube_caption_fix()
+        if bool(info.get("hs")) != self.hide_web_subs and t0 - self._last_hs > 1.0:
+            self._last_hs = t0  # (also re-applies after the page reloads / changes title)
+            self.web_subs(not self.hide_web_subs)
         if self.on_caption:
             self.on_caption(time.monotonic(), info.get("cap") or "")
