@@ -24,8 +24,20 @@ def main():
             return
         try:
             req = json.loads(line)
+            if req.get("seed") is not None:  # different takes of the same line
+                import random
+
+                import torch
+
+                random.seed(int(req["seed"]))
+                torch.manual_seed(int(req["seed"]))
+            fix = None
+            if req.get("target"):  # exact length wanted (seconds of new speech) -> total incl. the reference
+                import soundfile as sf
+
+                fix = sf.info(req["ref"]).duration + 0.05 + float(req["target"])
             wav = tts.infer(req["ref"], req["ref_text"], req["text"], step=int(req.get("steps", 32)),
-                            speed=float(req.get("speed", 1.0)))
+                            speed=float(req.get("speed", 1.0)), fix_duration=fix)
             wav = np.asarray(wav, np.float32)
             out.write(json.dumps({"n": int(len(wav))}).encode() + b"\n" + wav.tobytes())
         except Exception as e:

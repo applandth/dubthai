@@ -316,7 +316,7 @@ class WindowSource(Source):
     which works even when the window is covered by other windows (but not minimized),
     plus the loopback of the device the browser plays to."""
 
-    def __init__(self, on_video, on_audio, window="Chrome", audio_device=None, loopback=True, fps=30, pid=None, **kw):
+    def __init__(self, on_video, on_audio, window="Chrome", audio_device=None, loopback=True, fps=60, pid=None, **kw):
         super().__init__(on_video, on_audio, **kw)
         self.window, self.fps, self.pid = window, fps, pid
         self.hwnd = None
@@ -362,7 +362,12 @@ class WindowSource(Source):
                 if self.stop_evt.is_set():
                     control.stop()
                     return
-                ts = time.monotonic()
+                now = time.monotonic()
+                # the moment Windows composed this frame (QPC, 100 ns units) - same clock as time.monotonic();
+                # "when our callback happened to run" jitters and makes playback uneven
+                ts = frame.timespan * 1e-7 if getattr(frame, "timespan", 0) else now
+                if abs(ts - now) > 0.5:
+                    ts = now
                 if ts - state["last"] < min_dt * 0.9:
                     return
                 state["last"] = ts

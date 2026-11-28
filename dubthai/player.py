@@ -407,7 +407,10 @@ class Player:
             elif img is not None:
                 # crop recorded with the frame (the video's position at capture time), else the current one
                 crop = last[2] if len(last) > 2 and last[2] is not None else None
-                disp = self.view.apply(img, crop).copy() if self.view else img.copy()
+                if crop == "cropped" or not self.view:  # already cut to the video when it was stored
+                    disp = img.copy()
+                else:
+                    disp = self.view.apply(img, crop).copy()
                 if self.show_subs and self.mixer.current_text:
                     hud_h = int(26 * 5 * max(0.3, min(0.6, disp.shape[1] / 1600)) / 0.6) + 8 if self.show_hud else 0
                     disp = self.subs.draw(disp, self.mixer.current_text, top=hud_h)

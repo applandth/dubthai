@@ -12,6 +12,7 @@ Examples
 """
 import argparse
 import os
+import collections
 import sys
 import threading
 import time
@@ -104,6 +105,8 @@ def parse():
     ap.add_argument("--min-delay", type=float, default=1.5)
     ap.add_argument("--max-delay", type=float, default=30.0,
                     help="auto delay never goes above this (raise it if the PC is busy, e.g. a game is running)")
+    ap.add_argument("--actor-voice", action="store_true",
+                    help="F5 voice: copy voice + emotion from each actor line (needs an f5: voice)")
     ap.add_argument("--remove-voice", action="store_true",
                     help="AI removes the actors' voices from the film audio (keeps music + effects)")
     ap.add_argument("--duck", type=float, default=0.2, help="original audio volume while the dub speaks (0-1)")
@@ -366,15 +369,55 @@ def run_app(args, res):
     elif args.remove_voice:
         print("[warn] ยังไม่ได้ติดตั้งตัวตัดเสียงพูด - ใช้วิธีลดเสียงต้นฉบับแทน", flush=True)
     pipeline = DubPipeline(translator, tts, mixer, delay, matcher=matcher)
+    pipeline.ring, pipeline.separator = ring, mixer.separator
+    if args.buffer and not args.fast:  # time to spare: each line waits up to 4 s for the next one (context)
+        pipeline.lookahead = 4.0
+    pipeline.actor_voice = bool(args.actor_voice) and hasattr(tts, "synth_actor")
+    if pipeline.actor_voice and args.buffer and not args.fast:
+        from dubthai.judge import VoiceJudge
+
+        pipeline.best_of = 3  # buffer = time to spare: 3 takes per line, keep the clearest
+        pipeline.judge = VoiceJudge(lang=args.out_lang)
+    if pipeline.actor_voice:
+        print("[init] เสียงพากย์ตามอารมณ์นักแสดง: เปิด (F5 ใช้เสียงนักแสดงแต่ละประโยคเป็นต้นแบบ)", flush=True)
+    if args.source == "ocr":  # subtitles: put each line where the character really speaks
+        from dubthai.align import SpeechAligner
+
+        pipeline.aligner = SpeechAligner(ring)
 
     from dubthai import diag
 
     diag.report_loop()
 
+    # Frames are compressed in a worker thread, cut down to just the video first (smaller = faster, and the
+    # capture thread never waits). The player shows them as they are ("cropped").
+    enc_q, enc_evt = collections.deque(maxlen=8), threading.Event()
+
+    def encoder():
+        while not state_stop.is_set():
+            if not enc_q:
+                enc_evt.wait(0.05)
+                enc_evt.clear()
+                continue
+            ts, frame = enc_q.popleft()
+            try:
+                view.check_black(ts, frame)
+                if view.crop:
+                    vbuf.push(ts, view.apply(frame), "cropped")
+                else:
+                    vbuf.push(ts, frame, None)
+            except Exception as e:
+                print(f"[video] encode error (ignored): {e!r}", flush=True)
+
+    state_stop = threading.Event()
+    res["encoder_stop"] = state_stop
+    for _ in range(2):  # two workers: 60 fps at full resolution needs more than one core
+        threading.Thread(target=encoder, daemon=True).start()
+
     def on_video(ts, frame):
         diag.cap(ts)
-        vbuf.push(ts, frame, view.crop)
-        view.check_black(ts, frame)
+        enc_q.append((ts, frame))
+        enc_evt.set()
         latest["frame"] = (ts, frame)
 
     if args.source == "asr":
@@ -382,6 +425,8 @@ def run_app(args, res):
 
         asr = SpeechRecognizer(pipeline.submit, model=args.whisper, language=args.in_lang, max_seg=args.max_seg)
         asr.warmup()
+        if pipeline.judge is not None:  # the AI listener reuses the loaded Whisper (no extra card memory)
+            pipeline.judge.model = asr.model
         recognizer = asr
 
         def on_audio(ts, pcm):
@@ -552,6 +597,8 @@ def run_app(args, res):
                         mixer.duck = max(0.0, min(1.0, val))
                     elif name == "removevoice":
                         mixer.use_separator = bool(val)
+                    elif name == "actorvoice":
+                        pipeline.actor_voice = bool(val) and hasattr(tts, "synth_actor")
                     if name in ("strength", "shift", "dynamics", "smooth"):
                         mixer.retune()  # hear the change right away, on the line playing now
                     print(f"[control] {name} = {val}", flush=True)

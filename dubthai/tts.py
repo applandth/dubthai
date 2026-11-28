@@ -169,7 +169,7 @@ class F5TTS:
         # x1.25: F5 adds natural pauses at spaces / phrase ends (measured: real length 1.16-1.37x the plain ratio)
         return 1.25 * self.ref_dur * len(text.replace(" ", "")) / self.ref_chars
 
-    def _f5(self, text, speed):
+    def _f5(self, text, speed, ref=None, ref_text=None, target=None, seed=None):
         import json
 
         from scipy.signal import resample_poly
@@ -177,7 +177,12 @@ class F5TTS:
         from .gpu import LOCK as GPU
 
         with self.lock, GPU:  # take turns with the translator / Whisper (see gpu.py)
-            req = {"text": text, "ref": self.ref, "ref_text": self.ref_text, "speed": round(speed, 3)}
+            req = {"text": text, "ref": ref or self.ref, "ref_text": ref_text or self.ref_text,
+                   "speed": round(speed, 3)}
+            if target:
+                req["target"] = round(float(target), 3)
+            if seed is not None:
+                req["seed"] = int(seed)
             self.proc.stdin.write(json.dumps(req, ensure_ascii=False).encode("utf-8") + b"\n")
             self.proc.stdin.flush()
             head = json.loads(self.proc.stdout.readline() or b'{"error": "stopped"}')
@@ -198,6 +203,42 @@ class F5TTS:
                 print(f"[tts] F5 error: {e!r} - ใช้เสียง Edge แทน", flush=True)
                 self.failed = True
         return self.fallback.synth(text, rate, pitch) if self.fallback else np.zeros(0, np.float32)
+
+    def synth_actor(self, text, actor_audio, actor_text, seconds, seeds=(None,), judge=None):
+        """Speak `text` the way the actor said their line: F5 copies voice, energy and emotion from the
+        actor's own audio of this line, and makes it last `seconds` (the actor's timing)."""
+        import tempfile
+
+        import soundfile as sf
+        from scipy.signal import resample_poly
+
+        x = np.asarray(actor_audio, np.float32)
+        x = resample_poly(x, self.MODEL_SR // 1000, self.sr // 1000).astype(np.float32)
+        peak = float(np.abs(x).max())
+        if peak < 1e-3:
+            return None
+        x = x * (0.9 / peak)
+        d = os.path.join(tempfile.gettempdir(), "dubthai_ref")
+        os.makedirs(d, exist_ok=True)
+        path = os.path.join(d, f"ref_{os.getpid()}_{id(x)}.wav")
+        sf.write(path, x, self.MODEL_SR)
+        try:
+            takes = []
+            for seed in seeds:  # several takes; an AI listener keeps the clearest one
+                takes.append(self._f5(text, 1.0, ref=path, ref_text=actor_text, target=seconds, seed=seed))
+                if judge is None or len(seeds) == 1:
+                    break
+                if judge.score(takes[-1], text, seconds) >= 0.97:  # already clear: no need for more takes
+                    break
+            return takes[0] if len(takes) == 1 else max(takes, key=lambda a: judge.score(a, text, seconds))
+        except Exception as e:
+            print(f"[tts] F5 actor voice error: {e!r}", flush=True)
+            return None
+        finally:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
 
     def synth_fit(self, text, slot=None, max_rate=50, pitch=0, voices=None):
         """One synthesis at the right pace: as natural as possible, a little faster only if needed to fit."""

@@ -62,7 +62,7 @@ class AudioRing:
 class VideoBuffer:
     """Frames stored as JPEG so several seconds of HD video fit in little RAM."""
 
-    def __init__(self, max_seconds=20.0, jpeg_quality=90):
+    def __init__(self, max_seconds=20.0, jpeg_quality=94):
         self.q = deque()
         self.lock = threading.Lock()
         self.max_seconds = max_seconds
@@ -73,7 +73,13 @@ class VideoBuffer:
         if not ok:
             return
         with self.lock:
-            self.q.append((ts, enc, meta))
+            if self.q and ts < self.q[-1][0]:  # encoded by another worker a little out of order: keep sorted
+                i = len(self.q)
+                while i > 0 and self.q[i - 1][0] > ts:
+                    i -= 1
+                self.q.insert(i, (ts, enc, meta))
+            else:
+                self.q.append((ts, enc, meta))
             while self.q and ts - self.q[0][0] > self.max_seconds:
                 self.q.popleft()
 

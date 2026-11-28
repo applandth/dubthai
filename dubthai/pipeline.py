@@ -1,5 +1,7 @@
 """Utterance -> (translate) -> Thai TTS -> mixer, reporting latency to the delay controller."""
 import re
+
+import numpy as np
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -13,6 +15,12 @@ def spoken_text(caption):
     t = re.sub(r"(^|[-–—]\s*)[A-Z][A-Z .'\-]{1,24}:\s", " ", t.strip())  # 'JOHN:' / 'DR. SMITH:' at line start
     t = re.sub(r"(^|\s)[-–—]\s+", " ", t)
     return re.sub(r"\s+", " ", t).strip(" -–—")
+
+
+def as_spoken(text):
+    from .spoken import spoken
+
+    return spoken(text, "th" if re.search(r"[฀-๿]", text) else "en")
 
 
 MAX_SPEEDUP = 20  # % faster than normal at most; more than that is hard to follow
@@ -31,19 +39,113 @@ class DubPipeline:
         with self._count_lock:  # several worker threads update it
             self.inflight += n
 
+    # F5 voice: copy voice + emotion from the actor's own audio of each line (needs ring; separator optional)
+    actor_voice = False
+    ring = None
+    separator = None
+    _last_ref = None
+
+    def _actor_voice(self, utt, text):
+        if not hasattr(self.tts, "synth_actor") or self.ring is None or not utt.end:
+            return None
+        dur = utt.end - utt.start
+        ref = None
+        if 1.2 <= dur <= 9.0:
+            sep, deadline = self.separator, time.monotonic() + 15
+            # voice only (music/effects removed) copies much better; it is ready a few seconds after capture
+            while sep is not None and sep.ok and not sep.covers(utt.start, utt.end) and time.monotonic() < deadline:
+                time.sleep(0.1)
+            n = int(dur * self.ring.sr)
+            mix = self.ring.read(utt.start, n).mean(axis=1)
+            if sep is not None and sep.covers(utt.start, utt.end):
+                mix = mix - sep.bg.read(utt.start, n).mean(axis=1)
+            ref = (mix, utt.text, time.monotonic())
+            self._last_ref = ref
+        elif self._last_ref is not None and time.monotonic() - self._last_ref[2] < 30:
+            ref = self._last_ref  # too short to copy from: keep the voice of the scene's last longer line
+        if ref is None:
+            return None
+        # time to spare (few lines waiting): up to 3 takes, an AI listener keeps the clearest
+        many = self.best_of > 1 and self.judge is not None and self.inflight <= 3
+        seeds = tuple(range(1, self.best_of + 1)) if many else (None,)
+        out = self.tts.synth_actor(text, ref[0], ref[1], max(0.6, dur), seeds=seeds,
+                                   judge=self.judge if many else None)
+        if out is not None and len(out):
+            # as loud as the actor was (their energy is part of the emotion), clearly above the music
+            r_actor = float(np.sqrt(np.mean(ref[0] ** 2)) + 1e-6)
+            r_out = float(np.sqrt(np.mean(out ** 2)) + 1e-6)
+            out = np.clip(out * min(3.0, max(0.5, 1.15 * r_actor / r_out)), -1, 1).astype(np.float32)
+        return out
+
+    best_of = 1  # takes per line with the actor's voice (more = clearer, needs time: set from the buffer)
+    judge = None
+
+    aligner = None  # SpeechAligner: subtitles -> place each line on the actual speech (see align.py)
+
+    lookahead = 0.0  # s a line may wait for the next one, so the translator also sees what comes after it
+    _held = None
+
     def submit(self, utt):
+        raw = utt.text
         utt.text = spoken_text(utt.text)
         if sum(ch.isalnum() for ch in utt.text) < 2:  # only '(Laughter)' / '♪' etc. -> nothing to say
             return
         self._add_inflight(1)
-        self.pool.submit(self._process, utt)
+        if not self.lookahead:
+            self.pool.submit(self._process, utt, raw)
+            return
+        with self._count_lock:
+            held, self._held = self._held, (utt, raw, time.monotonic())
+            if self._watch is None:
+                self._watch = threading.Thread(target=self._release_late, daemon=True)
+                self._watch.start()
+        if held is not None:  # the previous line now knows its next line
+            self.pool.submit(self._process, held[0], held[1], utt.text)
 
-    def _process(self, utt):
+    _watch = None
+
+    def _release_late(self):
+        """A line with no next line within `lookahead` seconds (end of a scene) goes on without it."""
+        while True:
+            time.sleep(0.2)
+            with self._count_lock:
+                held = self._held
+                if held is not None and time.monotonic() - held[2] >= self.lookahead:
+                    self._held = None
+                else:
+                    held = None
+            if held is not None:
+                self.pool.submit(self._process, held[0], held[1], None)
+
+    def _process(self, utt, raw=None, after=None):
+        try:
+            units = [utt]
+            if self.aligner is not None and raw:
+                from .align import PAD_AFTER
+
+                ring = self.aligner.ring  # wait until the audio just after the subtitle has been captured
+                deadline = time.monotonic() + 3
+                while (ring.latest_time() or 0) < (utt.end or 0) + PAD_AFTER and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                units = self.aligner.align(utt, raw)
+            for i, u in enumerate(units):
+                u.text = spoken_text(u.text)
+                nxt = spoken_text(units[i + 1].text) if i + 1 < len(units) else after
+                if sum(ch.isalnum() for ch in u.text) >= 2:
+                    if len(units) > 1 or u.start != utt.start:
+                        self.log(f"[align] วางตามเสียงพูดจริง {u.start - utt.start:+.2f}s ยาว "
+                                 f"{(u.end or u.start) - u.start:.1f}s: {u.text[:40]}")
+                    self._process_one(u, nxt)
+        finally:
+            self._add_inflight(-1)
+
+    def _process_one(self, utt, after=None):
         try:
             t_a = time.monotonic()
             slot = (utt.end - utt.start + 0.25) if utt.end else None
             # dubbing-script style: the translator knows how long the actor speaks and keeps the line short
-            th = self.translator(utt.text, seconds=slot) if self.translator else utt.text
+            th = self.translator(utt.text, seconds=slot, after=after) if self.translator else utt.text
+            th = as_spoken(th)  # numbers / times / symbols -> words the voice should actually say
             voice_info, meta, shortened = "", None, False
             estimate = getattr(self.tts, "natural_seconds", None)  # F5: length known before synthesis
             audio = None if (estimate or not slot) else self.tts.synth(th)
@@ -53,23 +155,27 @@ class DubPipeline:
 
             if slot and (estimate or len(audio)) and length(th, audio) > slot * 1.25                     and hasattr(self.translator, "shorten"):
                 # still too long to say calmly -> ask for a shorter line rather than speaking very fast
-                th2 = self.translator.shorten(utt.text, th, slot)
+                th2 = self.translator.shorten(utt.text, th, slot, after)
+                th2 = as_spoken(th2) if th2 else th2
                 if th2 and len(th2) < len(th):
                     th, shortened = th2, True
                     audio = None if estimate else self.tts.synth(th)
             t_b = time.monotonic()
-            if audio is None or (slot and len(audio) and length(th, audio) > slot * 1.08):
+            actor = self._actor_voice(utt, th) if self.actor_voice else None
+            if actor is not None:
+                audio, voice_info = actor, ", เสียงตามอารมณ์นักแสดง"
+            elif audio is None or (slot and len(audio) and length(th, audio) > slot * 1.08):
                 audio = self.tts.synth_fit(th, slot, max_rate=MAX_SPEEDUP)  # a little faster, never rushed
             if len(audio) == 0:
                 self.tts_failures += 1
                 if self.tts_failures in (1, 5, 20):
                     self.log(f"[error] tts สร้างเสียงพากย์ไม่ได้ ({self.tts_failures} ครั้ง) - ตรวจอินเทอร์เน็ต")
                 return
-            if self.matcher:
+            if self.matcher and actor is None:
                 # tone is applied later, in real time, just before the line is heard (see Mixer renderer)
                 ref = self.matcher.reference(utt, len(utt.text)) if self.matcher.timbre_on else None
                 audio, meta = self.matcher.prepare(audio, ref)
-                voice_info = ", จูนโทนแบบ realtime ตอนเล่น"
+                voice_info += ", จูนโทนแบบ realtime ตอนเล่น"
             ready = time.monotonic()
             latency = ready - utt.start
             self.delay.report_latency(latency)
@@ -80,5 +186,3 @@ class DubPipeline:
                      f"TTS {ready - t_b:.2f}s{voice_info}) | delay target {self.delay.target:.2f}s")
         except Exception as e:
             self.log(f"[pipeline] error: {e!r}")
-        finally:
-            self._add_inflight(-1)
