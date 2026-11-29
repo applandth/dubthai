@@ -38,11 +38,11 @@ class VoiceJudge:
         x = resample_poly(np.asarray(audio, np.float32), 1, sr // 16000).astype(np.float32)
         with self.lock:
             self._ensure()
-            with GPU:
-                segs, _ = self.model.transcribe(x, language=self.lang if lang == "same" else lang, beam_size=1,
-                                                vad_filter=False,
-                                                condition_on_previous_text=False, without_timestamps=True)
-                return "".join(s.text for s in segs)
+        with GPU, self.lock:  # card turn first: the earliest line gets it (see gpu.py)
+            segs, _ = self.model.transcribe(x, language=self.lang if lang == "same" else lang, beam_size=1,
+                                            vad_filter=False,
+                                            condition_on_previous_text=False, without_timestamps=True)
+            return "".join(s.text for s in segs)
 
     def score(self, audio, text, seconds=None, sr=48000):
         """1.0 = every word heard clearly and the length is right."""

@@ -471,7 +471,7 @@ class VoiceMatcher:
             return None
         from .gpu import LOCK as GPU
 
-        with self.lock, GPU, self.torch.no_grad():
+        with GPU, self.lock, self.torch.no_grad():
             e = self._embed(_resample(np.asarray(audio, np.float32), self.sr, self.ov_sr))
             return e.float().cpu().numpy().ravel()
 

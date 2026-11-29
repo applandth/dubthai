@@ -108,7 +108,12 @@ class DubPipeline:
             return None
         # Extra takes only with real time to spare: seconds left before this line must be ready to play.
         # (A fixed 3 takes per line made the dub fall further and further behind on busy dialogue.)
-        slack = utt.start + self.delay.current - time.monotonic() - 4.0
+        # Lines ahead of this one in the queue use the card first (~5 s each): that time is not spare.
+        # (Counting only this line's own time gave every line of a busy scene 3 takes + the AI listener,
+        # a countdown of 12 short lines queued ~70 F5 jobs and the dub fell 100+ s behind.)
+        with self._count_lock:
+            ahead = sum(1 for st in self._starts.values() if st < utt.start - 1.0)  # not its own line
+        slack = utt.start + self.delay.current - time.monotonic() - 4.0 - 5.0 * ahead
         takes = 3 if slack > 30 else 2 if slack > 14 else 1
         judge = self.judge if (self.judge is not None and slack > 6 and self.use_best_of) else None
         seeds = tuple(range(1, min(takes, self.best_of) + 1)) if judge else (None,)
@@ -205,6 +210,9 @@ class DubPipeline:
 
     def _process_one(self, utt, after=None):
         try:
+            from .gpu import for_line
+
+            for_line(utt.start)  # the line heard first gets the graphics card first
             t_a = time.monotonic()
             slot = (utt.end - utt.start + 0.25) if utt.end else None
             # dubbing-script style: the translator knows how long the actor speaks and keeps the line short

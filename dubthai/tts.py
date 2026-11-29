@@ -189,7 +189,7 @@ class F5TTS:
 
         from .gpu import LOCK as GPU
 
-        with self.lock, GPU:  # take turns with the translator / Whisper (see gpu.py)
+        with GPU, self.lock:  # take turns with the translator / Whisper (see gpu.py)
             req = {"text": text, "ref": ref or self.ref, "ref_text": ref_text or self.ref_text,
                    "speed": round(speed, 3)}
             if target:
