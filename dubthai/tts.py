@@ -146,7 +146,8 @@ class F5TTS:
         import threading
 
         self.sr, self.fallback = sr, fallback
-        self.model, self.respell = model, respell  # respell: written Thai -> as spoken (ฉัน -> ชั้น)
+        self.model = model
+        self.respell = False  # the text already comes spelled as it is said (pipeline step 4, thai_reading.py)
         self.voice = f"f5:{name}"  # same attributes as EdgeTTS
         self.voices = [self.voice]
         self.ref = os.path.join(VOICES_DIR, name + ".wav")

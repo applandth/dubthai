@@ -37,6 +37,45 @@ class DubPipeline:
         self._starts = {}  # lines being worked on: id -> source time they start (see oldest_start)
         self._count_lock = threading.Lock()
         self.tts_failures = 0
+        self._talk = []  # the conversation so far, in film order: [start, end, source line, translation]
+
+    TALK_GAP = 6.0  # s of nobody talking (or more) = the conversation before is over: new context
+    TALK_LINES = 4  # earlier lines of the same conversation the translator sees
+
+    def reset_context(self):
+        with self._count_lock:
+            self._talk = []
+
+    def _conversation(self, utt):
+        """Step 2: put this line in the conversation (film order, not the order lines finish) and return the
+        lines just before it, as long as people kept talking: [(source, translation or None), ...]."""
+        end = utt.end or utt.start + 2.0
+        with self._count_lock:
+            talk = [t for t in self._talk if t[0] > utt.start - 300]  # older than 5 min: never needed again
+            me = [utt.start, end, utt.text, None]
+            i = 0
+            while i < len(talk) and talk[i][0] <= utt.start:
+                i += 1
+            talk.insert(i, me)
+            self._talk = talk
+            before, nxt_start = [], utt.start
+            for t in reversed(talk[:i]):
+                if nxt_start - t[1] > self.TALK_GAP or len(before) >= self.TALK_LINES:
+                    break  # a long silence: what came before is another conversation
+                before.insert(0, (t[2], t[3]))
+                nxt_start = t[0]
+        return me, before
+
+    reading_mode = "full"  # step 4 for the F5 voice: "full" = every word as it is said, "off" = as written
+
+    def _reading(self, text):
+        """Step 4: the dub line spelled the way it is said (only for F5, which reads letters; the Microsoft
+        voices read correct Thai themselves)."""
+        if not hasattr(self.tts, "synth_actor") or self.reading_mode == "off":
+            return text
+        from .thai_reading import to_reading
+
+        return to_reading(text, self.reading_mode)
 
     def oldest_start(self):
         """Source time of the oldest line still being translated / voiced (None = nothing waiting)."""
@@ -221,8 +260,12 @@ class DubPipeline:
             queued = t_a - utt.detected_at  # waiting for the audio / the next line / a free worker
             slot = (utt.end - utt.start + 0.25) if utt.end else None
             # dubbing-script style: the translator knows how long the actor speaks and keeps the line short
-            th = self.translator(utt.text, seconds=slot, after=after) if self.translator else utt.text
+            me, before = self._conversation(utt)
+            th = (self.translator(utt.text, seconds=slot, after=after, before=before) if self.translator
+                  else utt.text)
+            me[3] = th  # later lines of this conversation see how this one was translated
             th = self._marks(as_spoken(th), utt)  # numbers/times -> words; "/" where the actor paused
+            say = self._reading(th)  # what the voice reads: the sound spelled out (subtitle keeps `th`)
             t_tr = time.monotonic()
             voice_info, meta, shortened = "", None, False
             # wait for the voice-only audio only while there is time to spare before this line is heard
@@ -239,24 +282,26 @@ class DubPipeline:
             if spk is not None and self.gender_voices and spk.f0:
                 vlist = [self.gender_voices["male" if spk.male else "female"]]
             estimate = getattr(self.tts, "natural_seconds", None)  # F5: length known before synthesis
-            audio = None if (estimate or not slot) else self.tts.synth(th, voices=vlist)
+            audio = None if (estimate or not slot) else self.tts.synth(say, voices=vlist)
 
             def length(text, a):
                 return estimate(text) if estimate else len(a) / self.tts.sr
 
-            if slot and (estimate or len(audio)) and length(th, audio) > slot * 1.25 and                     hasattr(self.translator, "shorten"):
+            if slot and (estimate or len(audio)) and length(say, audio) > slot * 1.25 and                     hasattr(self.translator, "shorten"):
                 # still too long to say calmly -> ask for a shorter line rather than speaking very fast
-                th2 = self.translator.shorten(utt.text, th, slot, after)
+                th2 = self.translator.shorten(utt.text, th, slot, after, before=before)
                 th2 = self._marks(as_spoken(th2), utt) if th2 else th2
                 if th2 and len(th2) < len(th):
                     th, shortened = th2, True
-                    audio = None if estimate else self.tts.synth(th, voices=vlist)
+                    me[3] = th
+                    say = self._reading(th)
+                    audio = None if estimate else self.tts.synth(say, voices=vlist)
             t_b = time.monotonic()
-            actor = self._actor_voice(utt, th, voice, spk, heard) if self.actor_voice else None
+            actor = self._actor_voice(utt, say, voice, spk, heard) if self.actor_voice else None
             if actor is not None and len(actor):
                 audio, voice_info = actor, ", เสียงตามอารมณ์นักแสดง"
-            elif audio is None or not len(audio) or (slot and length(th, audio) > slot * 1.08):
-                audio = self.tts.synth_fit(th, slot, max_rate=MAX_SPEEDUP,  # a little faster, never rushed
+            elif audio is None or not len(audio) or (slot and length(say, audio) > slot * 1.08):
+                audio = self.tts.synth_fit(say, slot, max_rate=MAX_SPEEDUP,  # a little faster, never rushed
                                            pauses=getattr(utt, "pauses", None), voices=vlist)
             if len(audio) == 0:
                 self.tts_failures += 1
@@ -281,7 +326,9 @@ class DubPipeline:
             self.delay.report_latency(latency)
             self.mixer.add_clip(utt.start, audio, strip_marks(th), utt.text, meta=meta)
             dur = f"{utt.end - utt.start:.1f}s" if utt.end else "?"
-            self.log(f"[{utt.lang.upper()} {dur}] {utt.text}\n   -> {th}{'  (ย่อให้พูดทัน)' if shortened else ''}\n   ความหน่วง {latency:.2f}s "
+            self.log(f"[{utt.lang.upper()} {dur}] {utt.text}\n   -> {th}{'  (ย่อให้พูดทัน)' if shortened else ''}\n"
+                     f"{'   คำอ่าน -> ' + say + chr(10) if say != th else ''}"
+                     f"{'   บริบท: ' + str(len(before)) + ' ประโยคก่อนหน้า' + chr(10) if before else ''}   ความหน่วง {latency:.2f}s "
                      f"(รู้ข้อความ {utt.detected_at - utt.start:.2f}s, แปล {t_b - t_a:.2f}s, "
                      f"TTS {ready - t_b:.2f}s{voice_info}) | delay target {self.delay.target:.2f}s\n"
                      f"   ละเอียด: รอคิวก่อนเริ่ม {queued:.1f}s, แปลจริง {t_tr - t_a:.1f}s, รอเสียงนักแสดง {t_v - t_tr:.1f}s, "

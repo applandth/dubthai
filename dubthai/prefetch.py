@@ -15,6 +15,7 @@ MODELS = [
     ("ตัวก๊อปเนื้อเสียง (OpenVoice)", "hf_files", "myshell-ai/OpenVoiceV2:converter/config.json,converter/checkpoint.pth",
      "0.1 GB"),
     ("ตัวอ่านซับจากภาพ (EasyOCR)", "easyocr", "en,th", "0.1 GB"),
+    ("ตัวเขียนคำอ่านภาษาไทย (PyThaiNLP)", "pythainlp", "thai_w2p_npz", "0.01 GB"),
 ]
 
 
@@ -38,6 +39,10 @@ def is_ready(kind, ident):
             base = os.path.join(os.path.expanduser("~"), ".EasyOCR", "model")
             need = ["craft_mlt_25k.pth", "english_g2.pth", "thai.pth"]
             return all(os.path.exists(os.path.join(base, n)) for n in need)
+        elif kind == "pythainlp":
+            from pythainlp.corpus import get_corpus_path
+
+            return bool(get_corpus_path(ident))
         return True
     except Exception:
         return False
@@ -63,6 +68,10 @@ def download(kind, ident):
 
         easyocr.Reader(["en"], gpu=False, verbose=False)
         easyocr.Reader(["th", "en"], gpu=False, verbose=False)
+    elif kind == "pythainlp":
+        from pythainlp.corpus import download as corpus_download
+
+        corpus_download(ident)
 
 
 def main():

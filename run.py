@@ -404,7 +404,7 @@ def run_app(args, res):
         if name == "pause_marks":
             pipeline.pause_marks = on
         elif name == "pronounce":
-            tts.respell = on  # F5: written Thai -> as spoken
+            pipeline.reading_mode = "full" if on else "off"  # step 4: F5 gets the line spelled as it is said
         elif name == "eq":
             pipeline.eq_match = on
         elif name == "speakers":
@@ -449,6 +449,10 @@ def run_app(args, res):
     from dubthai import diag
 
     diag.report_loop()
+    if hasattr(tts, "synth_actor"):  # F5: load the reading model now (first use downloads ~10 MB)
+        from dubthai.thai_reading import warm_up
+
+        threading.Thread(target=warm_up, daemon=True).start()
 
     def gpu_report():  # every 30 s while dubbing: how busy the graphics card is and with what (logs/last_run.log)
         from dubthai import gpu
@@ -636,6 +640,7 @@ def run_app(args, res):
         res.pop("page_pause_src", None)
         if hasattr(translator, "history"):  # the next movie is a different context
             threading.Thread(target=translator.history.clear, daemon=True).start()
+        pipeline.reset_context()
         if browser_win is not None:
             browser_win.show()
         print("[ui] newtitle - เลือกเรื่องใหม่ใน Chrome แล้วกดเล่น", flush=True)

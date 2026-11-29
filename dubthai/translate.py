@@ -108,10 +108,10 @@ class TranslatorProcess:
 
     closed = False
 
-    def shorten(self, text, previous, seconds, after=None):
-        return self(text, seconds, previous, after)
+    def shorten(self, text, previous, seconds, after=None, before=None):
+        return self(text, seconds, previous, after, before)
 
-    def __call__(self, text, seconds=None, previous=None, after=None):
+    def __call__(self, text, seconds=None, previous=None, after=None, before=None):
         with self.lock:
             for attempt in range(2):
                 if self.closed:
@@ -120,7 +120,7 @@ class TranslatorProcess:
                     from .gpu import URGENT as GPU
 
                     with GPU:  # take turns with the voice / speech models (see gpu.py)
-                        self.conn.send(("translate", (text, seconds, previous, after)))
+                        self.conn.send(("translate", (text, seconds, previous, after, before)))
                         kind, res = self.conn.recv()
                     break
                 except (EOFError, OSError, BrokenPipeError):
@@ -190,7 +190,7 @@ class LLMTranslator:
                 print(f"[warn] โหลดตัวแปลแบบ 4-bit ไม่ได้ ({e!r}) ใช้แบบเต็มแทน", flush=True)
         return cls.from_pretrained(model, dtype=torch.bfloat16).to(self.device).eval()
 
-    def _prompt(self, text, seconds=None, previous=None, after=None):
+    def _prompt(self, text, seconds=None, previous=None, after=None, before=None):
         rules = list(RULES[self.tgt])
         n = char_budget(seconds)
         if n:
@@ -199,15 +199,19 @@ class LLMTranslator:
         if previous:
             rules.append(f"The translation '{previous}' is too long to say in time. Give a clearly shorter "
                          f"version with the same core meaning.")
-        if self.history or after:
-            if self.history:
-                rules.append("For context only (do not translate these), the previous lines were: "
-                             + " / ".join(self.history))
-            if after:
-                rules.append(f"For context only (do not translate it), the next line is: {after}")
-            rules.append("These lines may be other characters talking, or a new scene. Use them to keep names, "
-                         "who is speaking to whom, tone and meaning consistent only when they are clearly part of "
-                         "the same conversation; if the topic changes, translate this line on its own.")
+        if before is not None:  # the conversation this line is part of (pipeline: film order, gaps = new talk)
+            if before:
+                said = " | ".join(f'"{s}"' + (f' (translated: "{t}")' if t else "") for s, t in before)
+                rules.append("For context only (do not translate these), this conversation so far, in order: "
+                             + said + ". Keep names, how people address each other, tone and words consistent "
+                             "with it, and translate this line as the next thing said in it.")
+            else:
+                rules.append("This line starts a new conversation: translate it on its own.")
+        elif self.history:
+            rules.append("For context only (do not translate these), the previous lines were: "
+                         + " / ".join(self.history))
+        if after:
+            rules.append(f"For context only (do not translate it), the next line is: {after}")
         numbered = "\n".join(f"{i + 1}. {r}" for i, r in enumerate(rules))
         return (f"Translate the following {LANG_NAME[self.src]} text into {LANG_NAME[self.tgt]}, strictly following "
                 f"the rules below and return only the translated text.\nRules:\n{numbered}\nSource Text:\n{text}")
@@ -220,12 +224,12 @@ class LLMTranslator:
             out = re.sub(r"\s*(นะคะ|ค่ะ|คะ|ครับ)(?=[\s?!.]*$)", "", out)  # in case the model added one anyway
         return out
 
-    def shorten(self, text, previous, seconds, after=None):
-        return self(text, seconds, previous, after)
+    def shorten(self, text, previous, seconds, after=None, before=None):
+        return self(text, seconds, previous, after, before)
 
-    def __call__(self, text, seconds=None, previous=None, after=None):
+    def __call__(self, text, seconds=None, previous=None, after=None, before=None):
         with self.lock, self.torch.inference_mode():
-            msgs = [{"role": "user", "content": self._prompt(text, seconds, previous, after)}]
+            msgs = [{"role": "user", "content": self._prompt(text, seconds, previous, after, before)}]
             ids = self.tok.apply_chat_template(msgs, add_generation_prompt=True, return_tensors="pt",
                                                enable_thinking=False)
             if not isinstance(ids, self.torch.Tensor):  # newer transformers may return a BatchEncoding
@@ -282,6 +286,6 @@ class Translator:
         out = self.model.generate(**inputs, forced_bos_token_id=self.tgt_id, max_new_tokens=200, num_beams=4)
         return self.tok.batch_decode(out, skip_special_tokens=True)[0].strip()
 
-    def __call__(self, text, seconds=None, previous=None, after=None):  # NLLB can't be asked to shorten
+    def __call__(self, text, seconds=None, previous=None, after=None, before=None):  # NLLB: no context
         with self.lock, self.torch.inference_mode():
             return " ".join(self._one(p) for p in self._pieces(text))
