@@ -262,7 +262,7 @@ class Controller:
             if self.proc:
                 return {"ok": False, "message": "กำลังพากย์อยู่แล้ว"}
             if not os.path.exists(PY):
-                return {"ok": False, "message": "ยังไม่ได้ติดตั้งโปรแกรม: ดับเบิลคลิก setup.bat ก่อน"}
+                return {"ok": False, "message": "ยังติดตั้งไม่ครบ: ไปที่หน้า ตรวจระบบ แล้วกด 'ติดตั้งส่วนที่ขาด'"}
             c = self.s
             if mode == "app" and not c["url"].strip():
                 return {"ok": False, "message": "ใส่ลิงก์หนัง หรือเลือก Netflix / YouTube ก่อน"}
@@ -537,6 +537,9 @@ class Controller:
             self.run_checks()
         elif action == "download":
             self.download_models()
+        elif action == "setup":  # the setup window: checks the PC and installs whatever is missing
+            subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
+                              "-File", os.path.join(HERE, "installer", "setup.ps1")], cwd=HERE, creationflags=NO_WINDOW)
         elif action.startswith("http"):
             webbrowser.open(action)
 

@@ -16,3 +16,7 @@ samples/*
 !samples/test_th.json
 *.log
 logs/
+
+# Installer state and build output
+.install/
+dist/

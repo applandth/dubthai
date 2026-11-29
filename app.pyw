@@ -1,5 +1,5 @@
 """DubThai - the app window. Modern UI in HTML (ui/), logic in dubthai/controller.py.
-Falls back to the classic window (app_classic.pyw) if the web view can't start on this PC."""
+Falls back to the classic window (dubthai/app_classic.py) if the web view can't start on this PC."""
 import ctypes
 import os
 import runpy
@@ -104,6 +104,9 @@ def run_modern():
             ctl.embed_hwnd = int(window.native.Handle.ToInt64())
         except Exception:
             ctl.embed_hwnd = None
+        from dubthai.appicon import set_window_icon
+
+        set_window_icon(ctl.embed_hwnd)
 
     def on_movie_fullscreen(on):  # double-click / Esc inside the movie
         try:
@@ -144,6 +147,9 @@ def main():
         ctypes.windll.shcore.SetProcessDpiAwareness(1)
     except Exception:
         pass
+    from dubthai.appicon import set_app_id
+
+    set_app_id()
     if single_instance() is None:
         ctypes.windll.user32.MessageBoxW(0, "DubThai เปิดอยู่แล้ว ดูที่แถบ taskbar", "DubThai", 0x40)
         return
@@ -151,7 +157,7 @@ def main():
         import webview  # noqa: F401
     except Exception:
         os.environ["DUBTHAI_MUTEX_HELD"] = "1"
-        runpy.run_path(os.path.join(HERE, "app_classic.pyw"), run_name="__main__")
+        runpy.run_path(os.path.join(HERE, "dubthai", "app_classic.py"), run_name="__main__")
         return
     run_modern()
 

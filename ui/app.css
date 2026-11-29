@@ -234,3 +234,4 @@ body.fs .rail { display: none !important; }
 .opt-list b { text-align: left; }
 .ok-text { color: var(--ok); margin-left: 6px; font-weight: 600; }
 .pop-opt { margin-top: 10px; font-size: 12.5px; padding: 7px 10px; }
+.pick:has(.tag) b { padding-right: 58px; }

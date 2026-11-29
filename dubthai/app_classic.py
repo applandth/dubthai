@@ -13,7 +13,7 @@ import tkinter as tk
 import webbrowser
 from tkinter import messagebox, ttk
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the DubThai folder
 SETTINGS = os.path.join(HERE, "settings.json")
 PY = os.path.join(HERE, ".venv", "Scripts", "python.exe")
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -713,7 +713,7 @@ class App:
             return
         self.mode = mode
         if not os.path.exists(PY):
-            messagebox.showerror("DubThai", "ยังไม่ได้ติดตั้งโปรแกรม - ดับเบิลคลิก setup.bat ก่อน")
+            messagebox.showerror("DubThai", "ยังติดตั้งไม่ครบ - ดับเบิลคลิก setup.bat")
             return
         if getattr(self, "checks_ok", True) is False and not messagebox.askyesno(
                 "เครื่องยังไม่พร้อม", "บางอย่างในแท็บ 'ตรวจระบบ' ยังไม่ผ่าน ต้องการเริ่มต่อไหม?"):

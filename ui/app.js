@@ -353,6 +353,7 @@ $("extBtn").onclick = $("extBtn2").onclick = async () => {
 };
 $("fixAudio").onclick = async () => { await api.fix_audio(); toast("คืนค่าเสียงของ Chrome แล้ว"); };
 $("recheck").onclick = () => api.fix("recheck");
+$("setupBtn").onclick = () => { api.fix("setup"); toast("เปิดหน้าต่างติดตั้งแล้ว"); };
 $("optimizeBtn").onclick = $("optimizeBtn2").onclick = $("optimizeBtn3").onclick = async () => {
   const r = await api.optimize();  // the program then shows what it set (alert)
   if (r && r.ok) { S = r.settings; renderAll(); renderProfiles(window._profiles || []); }

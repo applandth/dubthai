@@ -1,11 +1,11 @@
-"""Interactive Thai menu (used by dub_browser.bat). Kept in Python because cmd.exe mangles Thai text in .bat files."""
+"""Interactive Thai menu (scripts/console.bat). Kept in Python because cmd.exe mangles Thai text in .bat files."""
 import os
 import subprocess
 import sys
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
 sys.stdin.reconfigure(encoding="utf-8", errors="replace")
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the DubThai folder
 
 
 def ask(prompt, default, allowed=None):

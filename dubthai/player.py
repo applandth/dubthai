@@ -257,7 +257,7 @@ class Player:
             lines.append(f"Voice tune {m.strength * 100:.0f}% (, .)   tone {m.shift_st:+.1f} semitone ([ ])"
                          f"   actor timbre {'ON' if m.timbre_on else 'OFF'} (V){live}")
         if self.view is not None and getattr(self.view, "drm_black", False):
-            lines.append("BLACK VIDEO = hardware DRM. Use dub_browser.bat (no --gpu, not Edge). Dubbing still works.")
+            lines.append("BLACK VIDEO = hardware DRM. Start with DubThai (no --gpu, not Edge). Dubbing still works.")
         if self.browser is not None:
             lines.append("SPACE pause/play   B show/hide browser" + ("" if self.buffer_mode else "   <- -> seek 10s"))
         s = max(0.3, min(0.6, img.shape[1] / 1600))
@@ -357,6 +357,9 @@ class Player:
                 return
             time.sleep(0.1)
         cv2.namedWindow(self.title, cv2.WINDOW_NORMAL)
+        from .appicon import set_window_icon
+
+        set_window_icon(self._hwnd())
         cv2.resizeWindow(self.title, 1280, 720)
         cv2.setMouseCallback(self.title, self._on_mouse)
         place_state, next_place = {}, 0.0
