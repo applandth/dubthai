@@ -6,36 +6,37 @@ let api = null, S = {}, snap = {}, logTotal = 0, view = "home", fs = false;
 const TITLES = { home: "ดูหนัง", watch: "กำลังพากย์", voice: "เสียงพากย์", settings: "ตั้งค่า", system: "ตรวจระบบ", log: "บันทึก" };
 const SITES = [["Netflix", "https://www.netflix.com"], ["YouTube", "https://www.youtube.com"],
                ["Disney+", "https://www.disneyplus.com"], ["Prime Video", "https://www.primevideo.com"]];
+// labels and help text come from info.js (the (i) next to each setting)
 const SLIDERS = [
-  ["strength", "จูนตามเสียงในหนัง", 0, 100, 5, "%", "100% = ขึ้นลงตามนักแสดงทุกจังหวะ"],
-  ["smooth", "ความนุ่มนวลของโทน", 0, 100, 5, "%", "สูง = ไต่ขึ้นลงนุ่มนวล ต่ำ = ตามนักแสดงไวขึ้น"],
-  ["shift", "โทนเสียง สูง/ต่ำ", -6, 6, 0.5, "", "ดันเสียงพากย์ให้สูงขึ้น (+) หรือต่ำลง (−)"],
-  ["dynamics", "ดัง-เบาตามอารมณ์", 0, 100, 5, "%", "นักแสดงตะโกน เสียงพากย์ก็ดังขึ้น"],
-  ["duck", "เสียงหนังตอนพากย์", 0, 60, 5, "%", "ความดังของเสียงต้นฉบับขณะพากย์ (ใช้เมื่อปิดตัดเสียงพูด)"],
+  ["strength", 0, 100, 5, "%", "100% = ขึ้นลงตามนักแสดงทุกจังหวะ, 0% = เสียงเรียบ"],
+  ["smooth", 0, 100, 5, "%", "สูง = นุ่มไม่สะดุด, ต่ำ = ตามนักแสดงไว"],
+  ["shift", -6, 6, 0.5, "", "+ แหลมขึ้น, − ทุ้มลง (หน่วยครึ่งเสียง)"],
+  ["dynamics", 0, 100, 5, "%", "นักแสดงตะโกน เสียงพากย์ก็ดังขึ้น"],
+  ["duck", 0, 60, 5, "%", "ใช้ตอนปิด 'ลบเสียงพูดภาษาเดิมออก'"],
 ];
 const TOGGLES = [
-  ["actor_voice", "เสียงตามอารมณ์นักแสดง", "ใช้เสียงนักแสดงแต่ละประโยคเป็นต้นแบบ ได้อารมณ์ จังหวะ และเพศตรงตัวละคร (เสียงคนจริงเท่านั้น)"],
-  ["auto_gender", "เสียงชาย/หญิงตามตัวละคร", "เสียง Microsoft: ตัวละครชายได้เสียงชาย หญิงได้เสียงหญิง สลับทันทีเมื่อเปลี่ยนคนพูด"],
-  ["remove_voice", "ตัดเสียงพูดในหนังออก", "เหลือแต่เพลงและเสียงประกอบ เสียงพากย์ไม่ซ้อนนักแสดง"],
-  ["timbre", "ก๊อปเนื้อเสียงนักแสดง (ทดลอง)", "เฉพาะเสียง Microsoft"],
-  ["thai_subs", "ซับที่แปลแล้ว (สีเหลือง) บนจอ", "แสดงคำแปลด้านบนภาพ ปิดได้ถ้าอยากฟังเสียงพากย์อย่างเดียว (กด S ในจอหนังก็ได้)"],
-  ["hide_web_subs", "ซ่อนซับต้นฉบับของเว็บ", "ซ่อนซับของ Netflix/YouTube ในภาพ (ยังใช้แปลได้ตามปกติ) ภาพที่บัฟเฟอร์ไว้แล้วจะยังมีซับอยู่"],
+  ["actor_voice", "น้ำเสียง อารมณ์ และเพศตรงกับนักแสดงแต่ละคน (เสียงคนจริงเท่านั้น)"],
+  ["auto_gender", "ตัวละครชายได้เสียงชาย หญิงได้เสียงหญิง (เสียง Microsoft)"],
+  ["remove_voice", "เหลือแต่เพลงและเสียงประกอบ ไม่มีเสียงภาษาเดิมซ้อน"],
+  ["timbre", "แต่งเสียง Microsoft ให้คล้ายนักแสดง อาจฟังไม่ชัดบางประโยค"],
+  ["thai_subs", "ตัวหนังสือสีเหลืองด้านบนภาพ (กด S ในจอหนังก็ได้)"],
+  ["hide_web_subs", "ซ่อนซับ Netflix/YouTube ในภาพ ยังใช้แปลได้ตามปกติ"],
 ];
 // each helper can be switched on/off to compare (saved in profiles; applies live)
 const HELPERS = [
-  ["pause_marks", "เว้นจังหวะตามนักแสดง", "หยุดตรงที่นักแสดงหยุดจริง (/ = 0.2 วินาที)"],
-  ["pronounce", "อ่านแบบภาษาพูด", "ฉัน → ชั้น, ไหม → มั้ย, เขา → เค้า (เสียงคนจริง)"],
-  ["speakers", "แยกเสียงตามตัวละคร", "จำว่าใครพูด เปลี่ยนคนพูดก็เปลี่ยนเสียงทันที"],
-  ["align", "วางเสียงตามจังหวะพูดจริง", "โหมดซับ: เริ่ม-หยุดตามเสียงนักแสดง แยกซับที่มีหลายคน"],
-  ["eq", "กลมกลืนกับฉาก", "ปรับย่านเสียงให้เข้ากับเสียงในหนัง ลดเสียงแหลมของ AI"],
-  ["best_of", "อัดหลายรอบ เลือกที่ชัดที่สุด", "ใช้เวลาว่างจากบัฟเฟอร์ ให้ AI ฟังเลือก"],
-  ["lookahead", "ดูประโยคถัดไปก่อนแปล", "บริบทต่อเนื่อง แปลเป็นเรื่องเดียวกัน"],
+  ["pause_marks", "นักแสดงหยุดคิดตรงไหน เสียงพากย์ก็หยุดตรงนั้น"],
+  ["pronounce", "ฉัน → ชั้น, ไหม → มั้ย, เขา → เค้า (เสียงคนจริง)"],
+  ["speakers", "แต่ละตัวละครมีเสียงของตัวเอง เปลี่ยนคนพูดก็เปลี่ยนเสียง"],
+  ["align", "ซับขึ้นก่อนหรือค้างนาน ก็ยังพากย์ตรงจังหวะปากนักแสดง"],
+  ["eq", "ฟังเหมือนอยู่ในฉากเดียวกัน ลดเสียงแหลมแบบ AI"],
+  ["best_of", "ให้ AI ฟังเลือกรอบที่อ่านถูกและชัดที่สุด"],
+  ["lookahead", "แปลต่อเนื่องเป็นเรื่องเดียวกัน"],
 ];
 const F5MODELS = [["v1", "V1 ธรรมชาติที่สุด"], ["v2", "V2 อ่านผิดน้อย"]];
-const BUFFERS = [[0, "ไม่รอ"], [60, "1 นาที"], [120, "2 นาที"], [300, "5 นาที"]];
+const BUFFERS = [[0, "ไม่รอ"], [60, "1 นาที"], [120, "2 นาที (แนะนำ)"], [300, "5 นาที"]];
 const LAYOUTS = [["emu", "จอรวมในหน้าต่างนี้"], ["separate", "จอดูหนังแยก"]];
 const QUALITY = [["high", "คุณภาพสูงสุด"], ["fast", "เร็ว (ดีเลย์น้อย)"]];
-const CHECKS = { gpu: "การ์ดจอ", vdev: "อุปกรณ์เสียงเสมือน", net: "อินเทอร์เน็ต (เสียง AI)", models: "โมเดล AI", chrome: "Google Chrome" };
+const CHECKS = { gpu: "การ์ดจอ", vdev: "ช่องเสียงสำหรับแยกเสียง Chrome", net: "อินเทอร์เน็ต (เสียง Microsoft)", models: "ไฟล์ AI (แปลภาษา / ฟังเสียง / สร้างเสียง)", chrome: "Google Chrome" };
 
 // ------------------------------------------------------------------ helpers
 function toast(text) {
@@ -108,13 +109,13 @@ async function renderVoices() {
   if (q) $("quickVoice").innerHTML = `<div class="avatar">${q.name[0].toUpperCase()}</div><div><b>${q.name}</b><small>${q.kind}${
     q.natural && S.actor_voice ? " • ตามอารมณ์นักแสดง" : ""}</small></div>`;
 }
-function sliderHTML(key, label, min, max, step, unit, hint) {
-  return `<div class="slider"><div class="top"><span>${label}</span><b data-val="${key}"></b></div>
+function sliderHTML(key, min, max, step, unit, hint) {
+  return `<div class="slider"><div class="top"><span>${infoName(key, key)}${infoIcon(key)}</span><b data-val="${key}"></b></div>
     <input type="range" data-key="${key}" min="${min}" max="${max}" step="${step}"><small>${hint}</small></div>`;
 }
 function buildControls() {
   $$("[data-sliders]").forEach((box) => { box.innerHTML = SLIDERS.map((s) => sliderHTML(...s)).join(""); });
-  const sw = ([k, l, h]) => `<label class="switch-row"><span><b>${l}</b><small>${h}</small></span>
+  const sw = ([k, h]) => `<label class="switch-row"><span><b>${infoName(k, k)}${infoIcon(k)}</b><small>${h}</small></span>
       <input type="checkbox" class="switch" data-key="${k}"></label>`;
   $$("[data-toggles]").forEach((box) => { box.innerHTML = TOGGLES.map(sw).join(""); });
   $$("[data-helpers]").forEach((box) => { box.innerHTML = HELPERS.map(sw).join(""); });
@@ -129,7 +130,7 @@ function buildControls() {
   $$('input.switch[data-key]').forEach((el) => el.addEventListener("change", () => set({ [el.dataset.key]: el.checked })));
 }
 function paintSliders() {
-  for (const [k, , min, max, , unit] of SLIDERS) {
+  for (const [k, min, max, , unit] of SLIDERS) {
     $$(`input[type=range][data-key="${k}"]`).forEach((el) => {
       if (document.activeElement !== el) el.value = S[k];
       el.style.setProperty("--p", `${(100 * (S[k] - min)) / (max - min)}%`);

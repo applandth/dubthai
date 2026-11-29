@@ -1,10 +1,10 @@
 // DubThai side panel: settings beside the page. Talks to the DubThai app on this PC through background.js.
 const PRESETS = [
-  ["sub_en_th", "ซับ + เสียงอังกฤษ → พากย์ไทย (แนะนำ)"],
-  ["asr_en_th", "เสียงอังกฤษ → พากย์ไทย (ไม่มีซับ)"],
-  ["sub_th_th", "ซับไทย → พากย์ไทย (เรื่องที่ไม่มีเสียงพากย์ไทย)"],
-  ["sub_th_en", "ซับไทย → พากย์อังกฤษ"],
-  ["asr_th_en", "เสียงไทย → พากย์อังกฤษ"],
+  ["sub_en_th", "หนังอังกฤษ มีซับ → พากย์ไทย"],
+  ["asr_en_th", "หนังอังกฤษ ไม่มีซับ → พากย์ไทย"],
+  ["sub_th_th", "หนังภาษาอื่น มีซับไทย → พากย์ไทย"],
+  ["sub_th_en", "หนังไทย มีซับไทย → พากย์อังกฤษ"],
+  ["asr_th_en", "หนังไทย ไม่มีซับ → พากย์อังกฤษ"],
 ];
 const VOICES = {
   th: [["th-TH-NiwatNeural", "นิวัฒน์ (ชาย)"], ["th-TH-PremwadeeNeural", "เปรมวดี (หญิง)"],
@@ -13,12 +13,8 @@ const VOICES = {
        ["en-US-AvaNeural", "Ava (หญิง)"], ["en-US-AndrewNeural", "Andrew (ชาย)"]],
 };
 const $ = (id) => document.getElementById(id);
-const HELPERS = [
-  ["pause_marks", "เว้นจังหวะตามนักแสดง"], ["pronounce", "อ่านแบบภาษาพูด (ฉัน → ชั้น)"],
-  ["speakers", "แยกเสียงตามตัวละคร"], ["align", "วางเสียงตามจังหวะพูดจริง"], ["eq", "กลมกลืนกับฉาก"],
-  ["best_of", "อัดหลายรอบ เลือกที่ชัดที่สุด"], ["lookahead", "ดูประโยคถัดไปก่อนแปล"],
-  ["auto_gender", "เสียงชาย/หญิงตามตัวละคร (Microsoft)"],
-];
+const HELPERS = ["pause_marks", "pronounce", "speakers", "align", "eq", "best_of", "lookahead", "auto_gender"]
+  .map((k) => [k, window.infoName ? infoName(k, k) : k]);
 let settings = { strength: 100, smooth: 50, shift: 0, dynamics: 70, duck: 20, timbre: false, remove_voice: true, actor_voice: true, f5_model: "v1",
                  thai_subs: true, hide_web_subs: false,
                  pause_marks: true, pronounce: true, speakers: true, align: true, eq: true, best_of: true,
@@ -67,7 +63,7 @@ async function init() {
   fillVoices();
   $("timbre").checked = !!settings.timbre;
   $("helpers").innerHTML = HELPERS.map(([k, l]) =>
-    `<label class="check"><input type="checkbox" data-helper="${k}"> ${l}</label>`).join("");
+    `<label class="check"><input type="checkbox" data-helper="${k}"> ${l}${infoIcon(k)}</label>`).join("");
   document.querySelectorAll("[data-helper]").forEach((el) => {
     el.checked = settings[el.dataset.helper] !== false;
     el.addEventListener("change", () => {

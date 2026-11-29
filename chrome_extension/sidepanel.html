@@ -11,7 +11,7 @@
     <img src="icons/icon48.png" alt="" width="28" height="28">
     <div>
       <h1>พากย์ไทยอัตโนมัติ</h1>
-      <p class="sub">เสียงพากย์ AI จูนตามเสียงนักแสดง</p>
+      <p class="sub">เสียงพากย์ AI ที่ขึ้นลงตามนักแสดง</p>
     </div>
   </header>
 
@@ -24,7 +24,7 @@
 
   <main id="online" hidden>
     <section class="card">
-      <h2>ชุดการตั้งค่า</h2>
+      <h2 data-info-after="profile">ชุดการตั้งค่า</h2>
       <div class="buttons" style="margin-top:0">
         <select id="profile"><option value="">— ไม่ได้เลือก —</option></select>
         <button id="profileSave" class="secondary" style="flex:none">บันทึก</button>
@@ -32,10 +32,10 @@
     </section>
 
     <section class="card" id="setupCard">
-      <h2>อยากได้แบบไหน</h2>
+      <h2 data-info-after="preset">หนังเรื่องนี้เป็นแบบไหน</h2>
       <select id="preset"></select>
       <label class="row">
-        <span>เตรียมเสียงพากย์ล่วงหน้า</span>
+        <span data-info-after="buffer">เวลาเตรียมเสียงก่อนหนังเริ่ม</span>
         <select id="buffer">
           <option value="0">ไม่รอ</option>
           <option value="60">1 นาที</option>
@@ -44,7 +44,7 @@
         </select>
       </label>
       <label class="row">
-        <span>เสียง AI</span>
+        <span data-info-after="voice">เสียงพากย์</span>
         <select id="voice"></select>
       </label>
       <button id="start" class="primary">▶ พากย์แท็บนี้</button>
@@ -59,53 +59,49 @@
         <button id="pause" class="secondary">⏸ หยุดชั่วคราว</button>
         <button id="stop" class="danger">■ หยุดพากย์</button>
       </div>
-      <button id="newTitle" class="secondary wide">🎬 เปลี่ยนเรื่อง</button>
+      <button id="newTitle" class="secondary wide" data-info-after="newtitle">🎬 เปลี่ยนเรื่อง</button>
       <p class="hint">กดแล้วเลือกเรื่องใหม่ในแท็บนี้ กดเล่นเมื่อไร จะเริ่มเตรียมเสียงพากย์ใหม่ให้เอง</p>
     </section>
 
     <section class="card">
-      <h2>ปรับเสียงพากย์</h2>
+      <h2>ระดับเสียงและอารมณ์</h2>
       <p class="hint">ปรับระหว่างดูได้ ได้ยินผลทันที</p>
-      <div class="slider" data-key="strength" data-min="0" data-max="100" data-step="5" data-unit="%"
-           title="100% = ขึ้นลงตามนักแสดงทุกจังหวะ, 0% = เสียง AI เรียบๆ">
-        <span>จูนตามเสียงในหนัง</span><input type="range"><b></b></div>
-      <div class="slider" data-key="smooth" data-min="0" data-max="100" data-step="5" data-unit="%"
-           title="สูง = ค่อยๆ ไต่ขึ้นลงนุ่มนวล, ต่ำ = ตามนักแสดงไวขึ้น">
-        <span>ความนุ่มนวลของโทน</span><input type="range"><b></b></div>
-      <div class="slider" data-key="shift" data-min="-6" data-max="6" data-step="0.5" data-unit=""
-           title="ดันเสียงพากย์ให้สูงขึ้น (+) หรือต่ำลง (-)">
-        <span>โทนเสียง สูง/ต่ำ</span><input type="range"><b></b></div>
-      <div class="slider" data-key="dynamics" data-min="0" data-max="100" data-step="5" data-unit="%"
-           title="นักแสดงตะโกน เสียงพากย์ก็ดังขึ้น">
-        <span>ดัง-เบาตามอารมณ์</span><input type="range"><b></b></div>
-      <div class="slider" data-key="duck" data-min="0" data-max="60" data-step="5" data-unit="%"
-           title="ความดังของเสียงต้นฉบับขณะพากย์">
-        <span>เสียงต้นฉบับตอนพากย์</span><input type="range"><b></b></div>
-      <label class="check"><input type="checkbox" id="actorVoice"> เสียงตามอารมณ์นักแสดง (เสียงคนจริง)</label>
-      <label class="check"><input type="checkbox" id="removeVoice"> ตัดเสียงพูดในหนังออก (เหลือเพลง + เสียงประกอบ)</label>
-      <label class="check"><input type="checkbox" id="timbre"> ก๊อปเนื้อเสียงนักแสดงด้วย (ทดลอง)</label>
+      <div class="slider" data-key="strength" data-min="0" data-max="100" data-step="5" data-unit="%">
+        <span data-info-after="strength">เสียงขึ้น-ลงตามนักแสดง</span><input type="range"><b></b></div>
+      <div class="slider" data-key="smooth" data-min="0" data-max="100" data-step="5" data-unit="%">
+        <span data-info-after="smooth">ความนุ่มของการขึ้น-ลง</span><input type="range"><b></b></div>
+      <div class="slider" data-key="shift" data-min="-6" data-max="6" data-step="0.5" data-unit="">
+        <span data-info-after="shift">เสียงสูงขึ้น / ต่ำลง</span><input type="range"><b></b></div>
+      <div class="slider" data-key="dynamics" data-min="0" data-max="100" data-step="5" data-unit="%">
+        <span data-info-after="dynamics">ดัง-เบาตามนักแสดง</span><input type="range"><b></b></div>
+      <div class="slider" data-key="duck" data-min="0" data-max="60" data-step="5" data-unit="%">
+        <span data-info-after="duck">เสียงหนังตอนมีเสียงพากย์</span><input type="range"><b></b></div>
+      <label class="check" data-info-after="actor_voice"><input type="checkbox" id="actorVoice"> ให้เสียงพากย์เหมือนนักแสดงพูดเอง</label>
+      <label class="check" data-info-after="remove_voice"><input type="checkbox" id="removeVoice"> ลบเสียงพูดภาษาเดิมออก</label>
+      <label class="check" data-info-after="timbre"><input type="checkbox" id="timbre"> แปลงเสียง Microsoft ให้คล้ายนักแสดง (ทดลอง)</label>
     </section>
 
     <section class="card">
       <h2>ซับบนจอ</h2>
-      <label class="check"><input type="checkbox" id="thaiSubs"> ซับที่แปลแล้ว (สีเหลือง) ด้านบนภาพ</label>
-      <label class="check"><input type="checkbox" id="hideWebSubs"> ซ่อนซับต้นฉบับของเว็บ (ยังใช้แปลได้)</label>
+      <label class="check" data-info-after="thai_subs"><input type="checkbox" id="thaiSubs"> แสดงคำแปลบนจอ (สีเหลือง)</label>
+      <label class="check" data-info-after="hide_web_subs"><input type="checkbox" id="hideWebSubs"> ซ่อนซับเดิมของเว็บ</label>
     </section>
 
     <section class="card">
-      <h2>ตัวช่วยให้เป็นธรรมชาติ</h2>
-      <p class="hint">เปิด/ปิดทีละอย่างเพื่อลองเทียบ มีผลทันที</p>
+      <h2>ตัวช่วยให้เสียงพากย์เป็นธรรมชาติ</h2>
+      <p class="hint">เปิด/ปิดทีละอย่างเพื่อลองฟังเทียบ มีผลทันที ชี้ที่ i เพื่อดูว่าแต่ละอย่างทำอะไร</p>
       <div id="helpers"></div>
-      <label class="row"><span>รุ่นเสียงคนจริง</span>
-        <select id="f5model"><option value="v1">V1 ธรรมชาติที่สุด</option><option value="v2">V2 อ่านผิดน้อย</option></select>
+      <label class="row"><span data-info-after="f5_model">รุ่นของเสียงคนจริง</span>
+        <select id="f5model"><option value="v1">V1 ธรรมชาติที่สุด</option><option value="v2">V2 อ่านคำผิดน้อยกว่า</option></select>
       </label>
     </section>
 
     <section class="card small">
       <h2>ปุ่มลัดในจอพากย์</h2>
-      <p class="hint">Space หยุด/เล่น • ดับเบิลคลิก เต็มจอ • Esc ออกจากเต็มจอ<br>[ ] โทนเสียง • , . ความเข้มจูน • S ซับไทย • Q Q ปิด</p>
+      <p class="hint">Space หยุด/เล่น • ดับเบิลคลิก เต็มจอ • Esc ออกจากเต็มจอ<br>[ ] เสียงต่ำลง/สูงขึ้น • , . เสียงขึ้น-ลงตามนักแสดง น้อยลง/มากขึ้น • S คำแปลบนจอ • N เปลี่ยนเรื่อง • Q Q ปิดทั้งหมด</p>
     </section>
   </main>
+  <script src="info.js"></script>
   <script src="sidepanel.js"></script>
 </body>
 </html>

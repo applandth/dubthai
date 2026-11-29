@@ -9,7 +9,7 @@
 <body>
 <div class="app">
   <!-- ======================= navigation ======================= -->
-  <aside class="nav">
+  <aside class="nav" data-tip-area>
     <div class="brand">
       <div class="logo"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></svg></div>
       <div class="lbl"><b>DubThai</b><small>พากย์ไทยอัตโนมัติ</small></div>
@@ -47,7 +47,7 @@
     <header class="topbar">
       <h1 id="viewTitle">ดูหนัง</h1>
       <div class="profile">
-        <label>ชุดการตั้งค่า</label>
+        <label data-info-after="profile">ชุดการตั้งค่า</label>
         <select id="profileSel"><option value="">— ไม่ได้เลือก —</option></select>
         <button class="ghost" id="profileSave" title="บันทึกการตั้งค่าตอนนี้เป็นชุดใหม่ หรือทับชุดที่เลือก">บันทึก</button>
         <button class="ghost icon" id="profileDel" title="ลบชุดนี้">✕</button>
@@ -68,17 +68,17 @@
         <div class="chips" id="sites"></div>
       </div>
 
-      <h3 class="section">อยากได้แบบไหน</h3>
+      <h3 class="section" data-info-after="preset">หนังเรื่องนี้เป็นแบบไหน (ภาษาต้นทาง → ภาษาพากย์)</h3>
       <div class="grid presets" id="presets"></div>
 
       <div class="grid two">
         <div class="card quick">
-          <h3>เสียงพากย์</h3>
+          <h3 data-info-after="voice">เสียงพากย์</h3>
           <div id="quickVoice" class="voice-pill"></div>
           <button class="link" data-goto="voice">เปลี่ยนเสียง และปรับโทน →</button>
         </div>
         <div class="card quick">
-          <h3>ใช้กับ Chrome ปกติของคุณ</h3>
+          <h3 data-info-after="extension">ใช้กับ Chrome ปกติของคุณ</h3>
           <p class="muted">ติดตั้ง Chrome Extension แล้วกดพากย์จากแผงข้างหน้าเว็บได้เลย (โปรแกรมนี้ต้องเปิดไว้)</p>
           <button class="ghost" id="extBtn">ติดตั้ง Extension</button>
         </div>
@@ -101,26 +101,26 @@
           <button class="fold" id="railPause" title="หยุด / เล่นต่อ"><svg viewBox="0 0 24 24"><path d="M9 6v12 M15 6v12"/></svg></button>
           <button class="fold" id="railFs" title="เต็มจอ"><svg viewBox="0 0 24 24"><path d="M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5"/></svg></button>
         </div>
-        <div class="panel">
+        <div class="panel" data-tip-area>
           <div class="card status-card">
             <div class="panel-head">
               <div class="status-line"><span class="pulse live" id="livePulse"></span><b id="status">กำลังเตรียม...</b></div>
               <button class="fold" id="panelClose" title="ย่อแถบขวา"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
             </div>
             <div class="bar"><div id="progress"></div></div>
-            <button class="ghost wide" id="statusBtn">ⓘ สถานะ</button>
+            <button class="ghost wide" id="statusBtn">สถานะและปุ่มลัด</button>
           </div>
           <div class="btn-grid">
             <button class="primary" id="pauseBtn">⏸ หยุดชั่วคราว</button>
             <button class="ghost" id="fsBtn">⛶ เต็มจอ</button>
-            <button class="ghost" id="newBtn">🎬 เปลี่ยนเรื่อง</button>
-            <button class="ghost" id="chromeBtn">แสดง/ซ่อน Chrome</button>
+            <button class="ghost" id="newBtn" data-info-after="newtitle">🎬 เปลี่ยนเรื่อง</button>
+            <button class="ghost" id="chromeBtn" data-info-after="chrome">แสดง/ซ่อน Chrome</button>
           </div>
           <div class="card">
             <h4>ปรับเสียงพากย์ <span class="muted">ได้ยินผลทันที</span></h4>
             <div class="sliders compact" data-sliders></div>
             <div class="toggles compact" data-toggles></div>
-            <details class="more"><summary>ตัวช่วยให้เป็นธรรมชาติ</summary><div class="toggles compact" data-helpers></div></details>
+            <details class="more"><summary>ตัวช่วยให้เสียงพากย์เป็นธรรมชาติ</summary><div class="toggles compact" data-helpers></div></details>
           </div>
           <button class="danger wide" id="stopBtn">■ หยุดพากย์</button>
         </div>
@@ -129,25 +129,25 @@
 
     <!-- ======================= VOICE ======================= -->
     <section class="view" id="view-voice">
-      <h3 class="section">เลือกเสียง</h3>
+      <h3 class="section" data-info-after="voice">เลือกเสียงพากย์</h3>
       <div class="grid voices" id="voices"></div>
       <div class="grid two">
         <div class="card">
-          <h3>โทนและอารมณ์</h3>
+          <h3>ระดับเสียงและอารมณ์ <span class="muted small">ปรับระหว่างดูได้ ได้ยินผลทันที</span></h3>
           <div class="sliders" data-sliders></div>
         </div>
         <div class="card">
-          <h3>เสียงและอารมณ์</h3>
+          <h3>เปิด/ปิดความสามารถ</h3>
           <div class="toggles" data-toggles></div>
-          <h4 style="margin-top:12px">รุ่นเสียงคนจริง (F5)</h4>
+          <h4 style="margin-top:12px" data-info-after="f5_model">รุ่นของเสียงคนจริง</h4>
           <div class="seg" id="f5Seg"></div>
-          <p class="muted small">เปลี่ยนรุ่นมีผลตอนเริ่มพากย์ครั้งถัดไป</p>
+          <p class="muted small">V1 น้ำเสียงเป็นธรรมชาติที่สุด • V2 อ่านคำผิดน้อยกว่า • มีผลตอนเริ่มพากย์ครั้งถัดไป</p>
           <p class="muted small">เพิ่มเสียงคนจริงของคุณเอง: ใส่ <code>ชื่อ.wav</code> (พูดไทย 2-8 วินาที) กับ <code>ชื่อ.txt</code>
             (ข้อความที่พูด) ในโฟลเดอร์ voices <button class="link" id="voicesFolder">เปิดโฟลเดอร์</button></p>
         </div>
       </div>
       <div class="card" style="margin-top:14px">
-        <h3>ตัวช่วยให้เป็นธรรมชาติ <span class="muted small">เปิด/ปิดทีละอย่างเพื่อลองเทียบ มีผลทันทีระหว่างดู และเก็บในชุดการตั้งค่า</span></h3>
+        <h3>ตัวช่วยให้เสียงพากย์เป็นธรรมชาติ <span class="muted small">เปิด/ปิดทีละอย่างเพื่อลองเทียบ มีผลทันทีระหว่างดู และเก็บในชุดการตั้งค่า</span></h3>
         <div class="toggles helpers" data-helpers></div>
       </div>
     </section>
@@ -156,24 +156,24 @@
     <section class="view" id="view-settings">
       <div class="grid two">
         <div class="card">
-          <h3>เตรียมเสียงพากย์ล่วงหน้า</h3>
+          <h3 data-info-after="buffer">เวลาเตรียมเสียงก่อนหนังเริ่ม</h3>
           <p class="muted">ยิ่งนาน เสียงยิ่งดี: มีเวลาแปลโดยดูบริบท และอัดเสียงหลายรอบเลือกรอบที่ชัดที่สุด</p>
           <div class="seg" id="bufferSeg"></div>
         </div>
         <div class="card">
-          <h3>แบบหน้าจอ</h3>
+          <h3 data-info-after="layout">ตำแหน่งจอหนัง</h3>
           <div class="seg" id="layoutSeg"></div>
-          <label class="switch-row"><span>เปิดจอดูหนังแบบเต็มจอ (จอแยก)</span><input type="checkbox" class="switch" id="fullscreen"></label>
+          <label class="switch-row"><span data-info-after="fullscreen">เปิดจอหนังแบบเต็มจอ (เฉพาะจอดูหนังแยก)</span><input type="checkbox" class="switch" id="fullscreen"></label>
         </div>
         <div class="card">
-          <h3>ความเร็ว vs คุณภาพ</h3>
+          <h3 data-info-after="quality">เน้นคุณภาพ หรือเน้นเร็ว</h3>
           <div class="seg" id="qualitySeg"></div>
         </div>
         <div class="card">
           <h3>เครื่องมือ</h3>
           <div class="row-btns">
             <button class="ghost" id="extBtn2">ติดตั้ง Chrome Extension</button>
-            <button class="ghost" id="fixAudio">Chrome ไม่มีเสียง? กดแก้</button>
+            <button class="ghost" id="fixAudio" data-info-after="fix_audio">Chrome ไม่มีเสียง? กดแก้</button>
           </div>
         </div>
       </div>
@@ -182,7 +182,7 @@
     <!-- ======================= SYSTEM ======================= -->
     <section class="view" id="view-system">
       <div class="card">
-        <div class="row-head"><h3>ความพร้อมของเครื่อง</h3><button class="ghost" id="recheck">ตรวจใหม่</button></div>
+        <div class="row-head"><h3 data-info-after="checks">ความพร้อมของเครื่อง</h3><button class="ghost" id="recheck">ตรวจใหม่</button></div>
         <div id="checks" class="checks"></div>
         <p class="muted small" id="dlText"></p>
       </div>
@@ -205,6 +205,7 @@
   </div>
 </div>
 <div class="toast" id="toast"></div>
+<script src="info.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
