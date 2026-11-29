@@ -6,6 +6,8 @@ Listening to the movie and translating are URGENT (everything after them waits o
 the AI listener are not, so they never hold up the next line.
 Among the not-urgent jobs the line that plays first goes first (see `for_line`): with several lines in the
 works, a lock that lets any thread in made early lines wait behind later ones and the dub fell behind."""
+import os
+import sys
 import threading
 import time
 
@@ -55,16 +57,48 @@ class _GpuTurns:
 _TURNS = _GpuTurns()
 
 
+_stats_lock = threading.Lock()
+_stats = {}  # who used the card: file name -> [jobs, seconds waiting, seconds using]
+_since = time.monotonic()
+NAMES = {"translate": "แปล", "tts": "เสียงพากย์", "judge": "Whisper ฟังเสียง", "asr": "Whisper ฟังหนัง",
+         "voice_match": "แยกเสียงคน"}
+
+
+def report():
+    """'การ์ดจอ 30 วิที่ผ่านมา: ใช้ 28.1 วิ (94%) | แปล 9 งาน 12.0 วิ ...' and start counting again."""
+    global _since
+    with _stats_lock:
+        stats, span = dict(_stats), time.monotonic() - _since
+        _stats.clear()
+        _since = time.monotonic()
+    if not stats:
+        return None
+    used = sum(v[2] for v in stats.values())
+    parts = [f"{NAMES.get(k, k)} {v[0]} งาน ใช้ {v[2]:.1f} วิ รอคิวเฉลี่ย {v[1] / v[0]:.1f} วิ"
+             for k, v in sorted(stats.items(), key=lambda kv: -kv[1][2])]
+    return f"การ์ดจอ {span:.0f} วิที่ผ่านมา: ใช้งาน {used:.1f} วิ ({100 * used / max(span, 1e-3):.0f}%) | " + " | ".join(parts)
+
+
 class _Ctx:
     def __init__(self, urgent):
         self.urgent = urgent
+        self._t = threading.local()
 
     def __enter__(self):
+        who = os.path.splitext(os.path.basename(sys._getframe(1).f_code.co_filename))[0]
+        t0 = time.monotonic()
         _TURNS.acquire(self.urgent)
+        self._t.v = (who, t0, time.monotonic())
         return self
 
     def __exit__(self, *exc):
         _TURNS.release()
+        who, t0, t1 = self._t.v
+        with _stats_lock:
+            v = _stats.setdefault(who, [0, 0.0, 0.0])
+            v[0] += 1
+            v[1] += t1 - t0
+            v[2] += time.monotonic() - t1
         return False
 
 

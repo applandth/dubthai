@@ -29,7 +29,7 @@ MAX_SPEEDUP = 20  # % faster than normal at most; more than that is hard to foll
 
 
 class DubPipeline:
-    def __init__(self, translator, tts, mixer, delay, log=print, workers=8, matcher=None):
+    def __init__(self, translator, tts, mixer, delay, log=print, workers=32, matcher=None):
         self.translator, self.tts, self.mixer, self.delay, self.log = translator, tts, mixer, delay, log
         self.matcher = matcher  # VoiceMatcher: make the dub sound like the actor of each line
         self.pool = ThreadPoolExecutor(max_workers=workers)
@@ -82,7 +82,11 @@ class DubPipeline:
         dur = utt.end - utt.start
         if not 0.15 <= dur <= 12.0:
             return None
-        sep, deadline = self.separator, time.monotonic() + max_wait
+        sep = self.separator
+        if sep is not None and hasattr(sep, "behind"):
+            need = sep.behind(utt.end)  # it is far behind: waiting would only hold this line up
+            max_wait = 0.0 if need is None else min(max_wait, need + 1.0)
+        deadline = time.monotonic() + max_wait
         # voice only copies / compares much better; it is ready a few seconds after capture
         while sep is not None and sep.ok and not sep.covers(utt.start, utt.end) and time.monotonic() < deadline:
             time.sleep(0.1)
@@ -214,18 +218,23 @@ class DubPipeline:
 
             for_line(utt.start)  # the line heard first gets the graphics card first
             t_a = time.monotonic()
+            queued = t_a - utt.detected_at  # waiting for the audio / the next line / a free worker
             slot = (utt.end - utt.start + 0.25) if utt.end else None
             # dubbing-script style: the translator knows how long the actor speaks and keeps the line short
             th = self.translator(utt.text, seconds=slot, after=after) if self.translator else utt.text
             th = self._marks(as_spoken(th), utt)  # numbers/times -> words; "/" where the actor paused
+            t_tr = time.monotonic()
             voice_info, meta, shortened = "", None, False
             # wait for the voice-only audio only while there is time to spare before this line is heard
             slack = utt.start + self.delay.current - time.monotonic()
             voice = (self.scene_voice(utt, max_wait=max(0.0, min(15.0, slack - 25.0)))
                      if (self.actor_voice or self.speakers or self.eq_match) else None)
+            t_v = time.monotonic()
             heard = self.ref_text(voice, utt) if (self.actor_voice and voice is not None) else utt.text
+            t_h = time.monotonic()
             spk = (self.speakers.identify(voice, heard)
                    if (self.speakers is not None and self.use_speakers and voice is not None) else None)
+            t_s = time.monotonic()
             vlist = None  # Microsoft voices: a man's or a woman's voice to match the character
             if spk is not None and self.gender_voices and spk.f0:
                 vlist = [self.gender_voices["male" if spk.male else "female"]]
@@ -274,6 +283,8 @@ class DubPipeline:
             dur = f"{utt.end - utt.start:.1f}s" if utt.end else "?"
             self.log(f"[{utt.lang.upper()} {dur}] {utt.text}\n   -> {th}{'  (ย่อให้พูดทัน)' if shortened else ''}\n   ความหน่วง {latency:.2f}s "
                      f"(รู้ข้อความ {utt.detected_at - utt.start:.2f}s, แปล {t_b - t_a:.2f}s, "
-                     f"TTS {ready - t_b:.2f}s{voice_info}) | delay target {self.delay.target:.2f}s")
+                     f"TTS {ready - t_b:.2f}s{voice_info}) | delay target {self.delay.target:.2f}s\n"
+                     f"   ละเอียด: รอคิวก่อนเริ่ม {queued:.1f}s, แปลจริง {t_tr - t_a:.1f}s, รอเสียงนักแสดง {t_v - t_tr:.1f}s, "
+                     f"ฟังคำพูด {t_h - t_v:.1f}s, แยกคน {t_s - t_h:.1f}s, ย่อ {t_b - t_s:.1f}s")
         except Exception as e:
             self.log(f"[pipeline] error: {e!r}")

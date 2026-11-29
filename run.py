@@ -450,6 +450,17 @@ def run_app(args, res):
 
     diag.report_loop()
 
+    def gpu_report():  # every 30 s while dubbing: how busy the graphics card is and with what (logs/last_run.log)
+        from dubthai import gpu
+
+        while True:
+            time.sleep(30)
+            line = gpu.report()
+            if line:
+                print(f"[gpu] {line}", flush=True)
+
+    threading.Thread(target=gpu_report, daemon=True).start()
+
     # Frames are compressed in a worker thread, cut down to just the video first (smaller = faster, and the
     # capture thread never waits). The player shows them as they are ("cropped").
     enc_q, enc_evt = collections.deque(maxlen=8), threading.Event()

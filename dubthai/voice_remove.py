@@ -22,6 +22,20 @@ def available():
     return os.path.exists(AI_PY)
 
 
+def use_gpu():
+    """Graphics card for the separator when it has room (>= 10 GB): ~0.1 s per 9 s of audio and ~1 GB of card
+    memory. On the processor it took 1.4 s with nothing else running, but 5-12 s per 6 s while Chrome was playing
+    a film (the browser decodes the video on the processor): it fell behind and every line waited for it."""
+    if os.environ.get("DUBTHAI_SEPARATE_GPU") in ("0", "1"):
+        return os.environ["DUBTHAI_SEPARATE_GPU"] == "1"
+    try:
+        from .optimize import hardware
+
+        return hardware()["vram"] >= 10
+    except Exception:
+        return False
+
+
 class VoiceRemover(threading.Thread):
     CHUNK, CTX = 6.0, 1.5
 
@@ -35,13 +49,28 @@ class VoiceRemover(threading.Thread):
         self.stop_evt = threading.Event()
         self.proc = None
 
+    gpu = False
+
+    def behind(self, t1):
+        """Seconds until audio up to t1 should be ready (None = falling behind: don't wait for it)."""
+        ru = self.ready_until
+        if not self.ok or ru is None:
+            return None
+        lag = t1 - ru  # not separated yet
+        if lag <= 0:
+            return 0.0
+        # one chunk is done once CHUNK + CTX s more audio is in, plus the time it takes to separate
+        return lag + self.CTX + 1.0 if lag <= 2 * self.CHUNK else None
+
     def covers(self, t0, t1):
         bg = self.bg
         return self.ok and bg is not None and bg.t0 is not None and bg.t0 <= t0 and t1 <= (self.ready_until or 0)
 
     def _start(self):
+        self.gpu = use_gpu()
+        env = dict(os.environ, DUBTHAI_SEPARATE_GPU="1" if self.gpu else "0")
         self.proc = subprocess.Popen([AI_PY, "-u", SERVER], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                     stderr=subprocess.DEVNULL, creationflags=0x08000000)  # no console window
+                                     stderr=subprocess.DEVNULL, creationflags=0x08000000, env=env)  # no console
         line = self.proc.stdout.readline()
         if line.strip() != b"READY":
             raise RuntimeError("separator did not start")
@@ -62,7 +91,7 @@ class VoiceRemover(threading.Thread):
             self.log(f"[warn] ตัดเสียงพูดต้นฉบับไม่ได้ ({e}) - ใช้วิธีลดเสียงต้นฉบับแทน")
             return
         self.ok = True
-        self.log("[voice-remove] พร้อมตัดเสียงพูดต้นฉบับ (เหลือเพลง+เสียงประกอบ)")
+        self.log(f"[voice-remove] พร้อมตัดเสียงพูดต้นฉบับ (เหลือเพลง+เสียงประกอบ) ใช้{'การ์ดจอ' if self.gpu else 'ซีพียู'}")
         chunk_n = int(self.CHUNK * self.sr)
         done = None
         slow = 0.0
@@ -95,7 +124,8 @@ class VoiceRemover(threading.Thread):
                 took = time.monotonic() - t_s
                 if took > self.CHUNK * 0.8 and time.monotonic() - slow > 60:
                     slow = time.monotonic()
-                    self.log(f"[warn] ตัดเสียงพูดช้า ({took:.1f}s ต่อ {self.CHUNK:.0f}s) - การ์ดจอทำงานหนัก")
+                    self.log(f"[warn] ตัดเสียงพูดช้า ({took:.1f}s ต่อ {self.CHUNK:.0f}s) - "
+                             f"{'การ์ดจอ' if self.gpu else 'ซีพียู'}ทำงานหนัก")
             self.bg.write(done, y)
             done += chunk_n / self.sr
             self.ready_until = done
