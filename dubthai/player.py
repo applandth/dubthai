@@ -129,23 +129,11 @@ class Player:
         return arr
 
     def _draw_bar(self, disp):
-        now = time.monotonic()
-        if now > self._bar_until and not self.delay.paused:
+        """Only a short message after a key press (e.g. 'โทนเสียง +1.0'). No key help or status on the picture:
+        status and shortcuts are in the app window (สถานะ) / the extension side panel."""
+        if time.monotonic() > self._toast_until:
             return
-        d, m = self.delay, self.matcher
-        # (no ▶/⏸ symbols here: the Thai font has no glyph for them)
-        first = ("หยุดชั่วคราว" if d.paused else "กำลังเล่น") + f"   •   ดีเลย์ภาพ {d.current:.0f} วิ"
-        if m is not None:
-            hz = getattr(self, "_live_hz", 0)
-            first += f"   •   จูนเสียง {m.strength * 100:.0f}%  โทน {m.shift_st:+.1f}"
-            first += f"   •   เสียงในหนังตอนนี้ {hz:.0f} Hz" if hz else ""
-        if now < self._toast_until:
-            first = self._toast
-        keys = "Space หยุด/เล่น   •   ดับเบิลคลิก/F เต็มจอ   •   [ ] โทนเสียง   •   , . ความเข้มจูน   •   S ซับไทย"
-        keys2 = ("N เปลี่ยนเรื่อง   •   " if self.on_new_title is not None else "") + \
-                ("B แสดง/ซ่อนเบราว์เซอร์   •   " if self.browser_win is not None else "") + \
-                ("V ก๊อปเนื้อเสียง   •   " if m is not None and m.model is not None else "") + "H ข้อมูลเทคนิค   •   Q ปิด"
-        bar = self._bar_image([first, keys, keys2], disp.shape[1])
+        bar = self._bar_image([self._toast], disp.shape[1])
         h = min(bar.shape[0], disp.shape[0])
         a = bar[-h:, :, 3:4].astype(np.float32) / 255.0
         roi = disp[-h:].astype(np.float32)
@@ -381,8 +369,7 @@ class Player:
                 diag.shown(item[0])
             if choosing:
                 disp = self._card(["เลือกเรื่องใหม่ในหน้าต่าง Chrome แล้วกดเล่น",
-                                   "จอนี้จะเริ่มเตรียมเสียงพากย์ให้เองทันทีที่เรื่องใหม่เริ่มเล่น",
-                                   "B ดูเบราว์เซอร์   •   Q Q ปิด"], progress=0.0)
+                                   "จอนี้จะเริ่มเตรียมเสียงพากย์ให้เองทันทีที่เรื่องใหม่เริ่มเล่น"], progress=0.0)
             elif buffering:
                 total = max(1.0, self.delay.current)
                 left = start - t
@@ -392,7 +379,7 @@ class Player:
                 disp = self._card([("หยุดบัฟเฟอร์ไว้ชั่วคราว" if self.delay.paused else "กำลังเตรียมเสียงพากย์...")
                                    + f"   {100 * (1 - left / total):.0f}%",
                                    f"หนังจะเริ่มในอีก {when}   •   เตรียมเสียงพากย์ไว้แล้ว {done} ประโยค",
-                                   "ระหว่างนี้ไปหยิบขนมได้เลย  •  Space หยุด/เล่นต่อ   •   B ดูเบราว์เซอร์   •   Q Q ปิด"],
+                                   "ระหว่างนี้ไปหยิบขนมได้เลย"],
                                   progress=1 - left / total)
             elif img is not None:
                 # crop recorded with the frame (the video's position at capture time), else the current one

@@ -12,17 +12,33 @@
   <aside class="nav">
     <div class="brand">
       <div class="logo"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></svg></div>
-      <div><b>DubThai</b><small>พากย์ไทยอัตโนมัติ</small></div>
+      <div class="lbl"><b>DubThai</b><small>พากย์ไทยอัตโนมัติ</small></div>
+      <button class="fold" id="navToggle" title="ย่อ/ขยายแถบซ้าย"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
     </div>
-    <button class="nav-item active" data-view="home"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z M10 9.5v5l4-2.5z"/></svg>ดูหนัง</button>
-    <button class="nav-item" data-view="watch" id="navWatch" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/></svg>กำลังพากย์</button>
-    <button class="nav-item" data-view="voice"><svg viewBox="0 0 24 24"><path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3z M6 11a6 6 0 0 0 12 0 M12 17v3"/></svg>เสียงพากย์</button>
-    <button class="nav-item" data-view="settings"><svg viewBox="0 0 24 24"><path d="M4 7h10 M18 7h2 M4 17h4 M12 17h8 M14 5v4 M8 15v4"/></svg>ตั้งค่า</button>
-    <button class="nav-item" data-view="system"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>ตรวจระบบ<span class="dot" id="sysDot"></span></button>
-    <button class="nav-item" data-view="log"><svg viewBox="0 0 24 24"><path d="M5 6h14 M5 10h14 M5 14h10 M5 18h7"/></svg>บันทึก</button>
+    <button class="nav-item active" data-view="home" title="ดูหนัง"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z M10 9.5v5l4-2.5z"/></svg><span class="lbl">ดูหนัง</span></button>
+    <button class="nav-item" data-view="watch" id="navWatch" hidden title="กำลังพากย์"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/></svg><span class="lbl">กำลังพากย์</span></button>
+    <button class="nav-item" data-view="voice" title="เสียงพากย์"><svg viewBox="0 0 24 24"><path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3z M6 11a6 6 0 0 0 12 0 M12 17v3"/></svg><span class="lbl">เสียงพากย์</span></button>
+    <button class="nav-item" data-view="settings" title="ตั้งค่า"><svg viewBox="0 0 24 24"><path d="M4 7h10 M18 7h2 M4 17h4 M12 17h8 M14 5v4 M8 15v4"/></svg><span class="lbl">ตั้งค่า</span></button>
+    <button class="nav-item" data-view="system" title="ตรวจระบบ"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg><span class="lbl">ตรวจระบบ</span><span class="dot" id="sysDot"></span></button>
+    <button class="nav-item" data-view="log" title="บันทึก"><svg viewBox="0 0 24 24"><path d="M5 6h14 M5 10h14 M5 14h10 M5 18h7"/></svg><span class="lbl">บันทึก</span></button>
+    <!-- status window (opened with the สถานะ button) -->
+    <div class="status-pop" id="statusPop" hidden>
+      <div class="pop-head"><b>สถานะ</b><button class="fold" id="statusClose" title="ปิดหน้าต่างสถานะ">✕</button></div>
+      <div class="status-line"><span class="pulse" id="popPulse"></span><span id="popStatus">พร้อม</span></div>
+      <div class="bar"><div id="popProgress"></div></div>
+      <div class="kv" id="popStats"></div>
+      <details class="more"><summary>ปุ่มลัดในจอหนัง</summary>
+        <div class="kv keys-list">
+          <span>Space</span><b>หยุด / เล่นต่อ</b><span>ดับเบิลคลิก, F</span><b>เต็มจอ</b><span>Esc</span><b>ออกจากเต็มจอ</b>
+          <span>N</span><b>เปลี่ยนเรื่อง</b><span>S</span><b>ซับแปลบนจอ เปิด/ปิด</b><span>[ ]</span><b>โทนเสียง ต่ำ/สูง</b>
+          <span>, .</span><b>ความเข้มการจูนเสียง</b><span>B</span><b>แสดง/ซ่อน Chrome</b><span>H</span><b>ข้อมูลเทคนิค</b>
+          <span>Q Q</span><b>ปิดทั้งหมด</b>
+        </div>
+      </details>
+    </div>
     <div class="nav-foot">
-      <div class="mini-status"><span class="pulse" id="miniPulse"></span><span id="miniStatus">พร้อม</span></div>
-      <small>Beta • ใช้ส่วนตัวเท่านั้น</small>
+      <button class="mini-status" id="miniBtn" title="สถานะ"><span class="pulse" id="miniPulse"></span><span class="lbl" id="miniStatus">พร้อม</span></button>
+      <small class="lbl">Beta • ใช้ส่วนตัวเท่านั้น</small>
     </div>
   </aside>
 
@@ -79,11 +95,20 @@
             <span id="screenSub">เลือกเรื่องในหน้าต่าง Chrome เปิดซับ แล้วกดเล่น</span>
           </div>
         </div>
+        <div class="rail">
+          <button class="fold" id="panelOpen" title="ขยายแถบขวา"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <button class="fold" id="railStatus" title="สถานะ"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 11v5 M12 8h0"/></svg></button>
+          <button class="fold" id="railPause" title="หยุด / เล่นต่อ"><svg viewBox="0 0 24 24"><path d="M9 6v12 M15 6v12"/></svg></button>
+          <button class="fold" id="railFs" title="เต็มจอ"><svg viewBox="0 0 24 24"><path d="M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5"/></svg></button>
+        </div>
         <div class="panel">
           <div class="card status-card">
-            <div class="status-line"><span class="pulse live" id="livePulse"></span><b id="status">กำลังเตรียม...</b></div>
+            <div class="panel-head">
+              <div class="status-line"><span class="pulse live" id="livePulse"></span><b id="status">กำลังเตรียม...</b></div>
+              <button class="fold" id="panelClose" title="ย่อแถบขวา"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+            </div>
             <div class="bar"><div id="progress"></div></div>
-            <div class="stats" id="stats"></div>
+            <button class="ghost wide" id="statusBtn">ⓘ สถานะ</button>
           </div>
           <div class="btn-grid">
             <button class="primary" id="pauseBtn">⏸ หยุดชั่วคราว</button>
@@ -98,7 +123,6 @@
             <details class="more"><summary>ตัวช่วยให้เป็นธรรมชาติ</summary><div class="toggles compact" data-helpers></div></details>
           </div>
           <button class="danger wide" id="stopBtn">■ หยุดพากย์</button>
-          <p class="keys">Space หยุด/เล่น • ดับเบิลคลิก เต็มจอ • Esc ออก • N เปลี่ยนเรื่อง</p>
         </div>
       </div>
     </section>

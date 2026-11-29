@@ -172,9 +172,7 @@ function renderState() {
   $("status").textContent = s.status;
   $("progress").style.width = `${s.progress}%`;
   $("pauseBtn").textContent = s.paused ? "▶ เล่นต่อ" : "⏸ หยุดชั่วคราว";
-  const e = s.engine || {};
-  $("stats").innerHTML = [["delay", "ดีเลย์ (วิ)", e.delay ? Math.round(e.delay) : "–"], ["played", "พากย์แล้ว", e.played || 0],
-    ["ready", "เตรียมไว้", e.ready || 0]].map(([, l, v]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
+  renderStatusPop();
   // movie screen message (the movie itself is a separate window placed over #screen)
   $("screenMsg").style.display = running && s.started ? "none" : "";
   $("screenTitle").textContent = running ? (s.progress >= 100 ? "พร้อมแล้ว" : "กำลังเตรียมระบบ") : "หยุดแล้ว";
@@ -200,6 +198,69 @@ function renderState() {
   }
   logTotal = s.log_total;
 }
+// ------------------------------------------------------------------ status window (bottom of the left bar)
+function renderStatusPop() {
+  const s = snap, e = s.engine || {}, running = s.running;
+  $("popPulse").classList.toggle("live", !!(running && s.started && !s.paused));
+  $("popStatus").textContent = s.status || "พร้อม";
+  $("popProgress").style.width = `${running ? s.progress : 0}%`;
+  if ($("statusPop").hidden) return;
+  const num = (v) => (v === undefined || v === "" || v === "None" ? null : Number(v));
+  const delay = num(e.delay), lat = num(e.latency), left = num(e.buffer_left);
+  const voice = (voiceList.find((v) => v.id === (S.voice || (voiceList[0] && voiceList[0].id))) || {}).name || "–";
+  const rows = [];
+  const row = (k, v, cls = "") => rows.push(`<span>${k}</span><b class="${cls}">${v}</b>`);
+  row("โปรแกรมพากย์", running ? (s.mode === "extension" ? "ทำงาน (Extension)" : "ทำงาน") : "ปิดอยู่", running ? "ok" : "");
+  if (running) {
+    row("การเล่น", e.paused === "1" ? "หยุดชั่วคราว" : e.started === "1" ? "กำลังเล่น" : "รอเลือกเรื่อง");
+    row("ภาพจาก Chrome", e.drm_black === "1" ? "ภาพดำ (DRM)" : e.video === "1" ? "ปกติ" : "ไม่พบวิดีโอ",
+        e.drm_black === "1" || e.video !== "1" ? "warn" : "ok");
+    if (delay !== null) row("ดีเลย์ภาพ", `${delay.toFixed(0)} วิ${e.auto === "1" ? " (อัตโนมัติ)" : ""}`);
+    if (left) row("หนังเริ่มในอีก", `${left.toFixed(0)} วิ`);
+    if (lat !== null) {
+      const late = delay !== null && lat > delay;
+      row("เตรียมเสียง/ประโยค", `${lat.toFixed(1)} วิ`, late ? "bad" : "ok");
+      if (late) rows.push('<div class="note">ช้ากว่าดีเลย์ภาพ: บางประโยคอาจพากย์ไม่ทัน ลองเพิ่มเวลาเตรียมล่วงหน้า หรือปิดตัวช่วยบางอย่าง</div>');
+    }
+    row("พากย์แล้ว", `${e.played || 0} ประโยค`);
+    row("เตรียมไว้", `${e.ready || 0} ประโยค`);
+  }
+  row("เสียงพากย์", voice);
+  row("จูน / โทน", `${Math.round(S.strength ?? 0)}% / ${S.shift > 0 ? "+" : ""}${S.shift ?? 0}`);
+  row("ชุดการตั้งค่า", S.profile || "–");
+  $("popStats").innerHTML = rows.join("");
+}
+function setStatusOpen(open) {
+  $("statusPop").hidden = !open;
+  if (open && document.body.classList.contains("nav-min")) setNavMin(false); // needs the room
+  localStorage.setItem("statusOpen", open ? "1" : "");
+  renderStatusPop();
+}
+function setNavMin(min) {
+  document.body.classList.toggle("nav-min", min);
+  if (min && !$("statusPop").hidden) $("statusPop").hidden = true;
+  localStorage.setItem("navMin", min ? "1" : "");
+  setTimeout(reportScreen, 220);
+}
+function setPanelMin(min) {
+  $$(".watch").forEach((w) => w.classList.toggle("min", min));
+  localStorage.setItem("panelMin", min ? "1" : "");
+  setTimeout(reportScreen, 220);
+}
+$("navToggle").addEventListener("click", () => setNavMin(!document.body.classList.contains("nav-min")));
+$("panelClose").addEventListener("click", () => setPanelMin(true));
+$("panelOpen").addEventListener("click", () => setPanelMin(false));
+const toggleStatus = () => setStatusOpen($("statusPop").hidden);
+$("statusBtn").addEventListener("click", toggleStatus);
+$("railStatus").addEventListener("click", toggleStatus);
+$("miniBtn").addEventListener("click", toggleStatus);
+$("statusClose").addEventListener("click", () => setStatusOpen(false));
+$("railPause").addEventListener("click", () => api.pause());
+$("railFs").addEventListener("click", () => setFullscreen(true));
+setNavMin(localStorage.getItem("navMin") === "1");
+setPanelMin(localStorage.getItem("panelMin") === "1");
+if (localStorage.getItem("statusOpen") === "1") $("statusPop").hidden = false;
+
 async function fixAction(a) {
   if (a === "download") {
     const ok = await dialog("ดาวน์โหลดโมเดล AI", "ต้องดาวน์โหลดโมเดล AI ครั้งแรก รวมประมาณ 12 GB\nอาจใช้เวลา 10-60 นาที ขึ้นกับความเร็วเน็ต", { ok: "เริ่มดาวน์โหลด" });
