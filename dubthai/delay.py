@@ -76,7 +76,8 @@ class DelayController:
                 if g[1] <= p:
                     self.gaps.remove(g)
                 elif g[0] <= p < g[1]:
-                    jump = g[1] - p
+                    # (a pause made on the web page longer than the delay: keep at least min_delay of buffer)
+                    jump = min(g[1] - p, max(0.0, self.current - self.min_delay))
                     self.current -= jump
                     self.target -= jump
                     self.gaps.remove(g)

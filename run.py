@@ -581,6 +581,24 @@ def run_app(args, res):
 
     state = {"end": None, "quit": False}
 
+    def page_pause(paused, now):
+        """The page video stopped (paused / loading in Chrome itself) or went on. The recording of that time is a
+        still picture: skip it when playback gets there (the player's own pause already does this)."""
+        with delay.lock:
+            if delay.paused:
+                res.pop("page_pause_src", None)
+                return
+            if paused:
+                res["page_pause_src"] = now
+            else:
+                start = res.pop("page_pause_src", None)
+                if start is not None and now - start > 0.3:
+                    delay.gaps.append((start, now))
+                    print(f"[browser] หนังหยุดในหน้าเว็บ {now - start:.1f} วิ - จะข้ามช่วงนั้นให้", flush=True)
+
+    if watcher is not None:
+        watcher.on_page_pause = page_pause
+
     def new_title():
         """'Change title': drop what's buffered from this movie, bring the browser back, and start a fresh
         buffer as soon as the user plays the next one."""
@@ -591,6 +609,7 @@ def run_app(args, res):
         with delay.lock:
             delay.paused, delay._pause_src = False, None
             delay.gaps.clear()
+        res.pop("page_pause_src", None)
         if hasattr(translator, "history"):  # the next movie is a different context
             threading.Thread(target=translator.history.clear, daemon=True).start()
         if browser_win is not None:

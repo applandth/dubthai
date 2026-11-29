@@ -24,6 +24,7 @@ if(!cap && bv){for(const t of bv.textTracks||[]){ if(t.mode==='showing' && t.act
   cap=[...t.activeCues].map(c=>c.text||'').join(' ').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim(); }}}
 const imgsub=!!document.querySelector('.image-based-timed-text image, .image-based-timed-text img');
 return {v: best ? [best.left,best.top,best.width,best.height] : null, playing: bv ? !bv.paused : false,
+  stall: bv ? (bv.seeking || bv.readyState < 3) : false,
   host: location.hostname, path: location.pathname, imgsub: imgsub,
   ow:outerWidth, oh:outerHeight, iw:innerWidth, ih:innerHeight, vis:document.visibilityState, cap:cap||'',
   hs:!!document.getElementById('dubthai-hide-subs')};
@@ -165,6 +166,7 @@ class BrowserWatcher(threading.Thread):
         self.stop_evt = threading.Event()
         self.connected = False
 
+    on_page_pause = None  # set by run.py: (paused, monotonic time) when the page video stops / goes on
     hide_web_subs = False  # hide the site's own subtitles (the dub + Thai subtitle replace them)
     _last_hs = 0.0
 
@@ -237,6 +239,12 @@ class BrowserWatcher(threading.Thread):
         t0 = time.monotonic()
         crop = self.video_crop(info) if info.get("v") else None
         self.view.playing = bool(info.get("playing"))
+        # paused / loading on the page itself (not with the player's Space): that stretch of the recording is a
+        # still picture -> tell the delay to skip it, or the buffered movie would freeze there later
+        moving = self.view.playing and not info.get("stall")
+        if self.on_page_pause and getattr(self.view, "play_start", None) is not None and                 moving != getattr(self, "_moving", True):
+            self.on_page_pause(not moving, t0)
+        self._moving = moving
         # dubbing starts when the user plays a movie on a watch page (not a trailer on the home page)
         watching = self.view.playing and crop is not None and is_watch_page(info)
         if not watching:
