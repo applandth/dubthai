@@ -36,6 +36,7 @@ const F5MODELS = [["v1", "V1 ธรรมชาติที่สุด"], ["v2"
 const BUFFERS = [[0, "ไม่รอ"], [60, "1 นาที"], [120, "2 นาที (แนะนำ)"], [300, "5 นาที"]];
 const LAYOUTS = [["emu", "จอรวมในหน้าต่างนี้"], ["separate", "จอดูหนังแยก"]];
 const QUALITY = [["high", "คุณภาพสูงสุด"], ["fast", "เร็ว (ดีเลย์น้อย)"]];
+const TRANSLATOR = [["auto", "อัตโนมัติ (แนะนำ)"], ["4bit", "ประหยัดการ์ดจอ"], ["full", "เต็มขนาด"]];
 const CHECKS = { gpu: "การ์ดจอ", vdev: "ช่องเสียงสำหรับแยกเสียง Chrome", net: "อินเทอร์เน็ต (เสียง Microsoft)", models: "ไฟล์ AI (แปลภาษา / ฟังเสียง / สร้างเสียง)", chrome: "Google Chrome" };
 
 // ------------------------------------------------------------------ helpers
@@ -55,7 +56,16 @@ function dialog(title, text, { input = null, ok = "ตกลง", cancel = true 
     $("modalCancel").onclick = () => done(null);
   });
 }
+// a change heavier than this PC should run -> explain and ask first
+async function allowHeavy(changes) {
+  for (const [k, v] of Object.entries(changes)) {
+    const why = window.dtHeavy && dtHeavy(snap.rec, k, v);
+    if (why && !(await dialog("เกินค่าที่แนะนำสำหรับเครื่องนี้", why, { ok: "เปลี่ยนเลย", cancel: true }))) return false;
+  }
+  return true;
+}
 async function set(changes) {
+  if (!(await allowHeavy(changes))) { renderAll(); return; }
   Object.assign(S, changes);
   S = await api.update(changes);
   renderAll();
@@ -159,7 +169,24 @@ function renderAll() {
   renderSites(); renderPresets(); renderVoices(); paintSliders();
   seg("f5Seg", F5MODELS, "f5_model");
   seg("bufferSeg", BUFFERS, "buffer"); seg("layoutSeg", LAYOUTS, "layout"); seg("qualitySeg", QUALITY, "quality");
+  seg("translatorSeg", TRANSLATOR, "translator");
+  renderOpt();
   $("fullscreen").checked = !!S.fullscreen;
+}
+
+function renderOpt() {
+  const r = snap.rec;
+  if (!r) { $("optSummary").textContent = "ตรวจเครื่องไม่ได้"; return; }
+  $("optSummary").textContent = r.summary;
+  $("optTier").textContent = `ระดับเครื่อง: ${r.tier}`;
+  const st = r.settings, yes = (b) => (b ? "เปิด" : "ปิด");
+  const rows = [["เสียงพากย์", st.voice_kind === "f5" ? "เสียงคนจริง" : "เสียง Microsoft"],
+    ["ให้เสียงพากย์เหมือนนักแสดงพูดเอง", yes(st.actor_voice)], ["สร้างเสียงหลายรอบ", yes(st.best_of)],
+    ["ลบเสียงพูดภาษาเดิมออก", yes(st.remove_voice)], ["ขนาดตัวแปลภาษา", st.translator === "full" ? "เต็มขนาด" : "ประหยัดการ์ดจอ"],
+    ["เน้นคุณภาพ หรือเน้นเร็ว", st.quality === "high" ? "คุณภาพสูงสุด" : "เร็ว"],
+    ["เวลาเตรียมเสียง", `${st.buffer / 60} นาที (สูงสุด ${r.max_buffer / 60} นาที)`]];
+  $("optList").innerHTML = rows.map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join("");
+  $("optState").textContent = S.optimized_for ? "ตั้งค่าให้เหมาะกับเครื่องนี้แล้ว" : "";
 }
 
 // ------------------------------------------------------------------ live state
@@ -277,6 +304,7 @@ async function poll() {
     if (snap.running && !lastRunning && snap.embedded) go("watch");
     if (!snap.running && lastRunning) { if (view === "watch") go("home"); setFullscreen(false); }
     lastRunning = snap.running;
+    if (snap.rec && !window._recShown) { window._recShown = true; renderOpt(); }
     if (JSON.stringify(snap.profiles) !== JSON.stringify(window._profiles)) { window._profiles = snap.profiles; renderProfiles(snap.profiles); }
     for (const [title, msg] of snap.alerts || []) await dialog(title, msg, { cancel: false });
   } catch (e) { /* window closing */ }
@@ -325,6 +353,10 @@ $("extBtn").onclick = $("extBtn2").onclick = async () => {
 };
 $("fixAudio").onclick = async () => { await api.fix_audio(); toast("คืนค่าเสียงของ Chrome แล้ว"); };
 $("recheck").onclick = () => api.fix("recheck");
+$("optimizeBtn").onclick = $("optimizeBtn2").onclick = $("optimizeBtn3").onclick = async () => {
+  const r = await api.optimize();  // the program then shows what it set (alert)
+  if (r && r.ok) { S = r.settings; renderAll(); renderProfiles(window._profiles || []); }
+};
 $("voicesFolder").onclick = () => api.open_folder("voices");
 $("profileSel").addEventListener("change", async () => {
   const name = $("profileSel").value;

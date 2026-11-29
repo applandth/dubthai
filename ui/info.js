@@ -126,6 +126,15 @@
     quality: { name: "เน้นคุณภาพ หรือเน้นเร็ว",
       tips: ["คุณภาพสูงสุด: ใช้ AI แปลตัวใหญ่ รอให้ซับจบก่อนแปล ได้คำแปลดีที่สุด",
              "เร็ว: ใช้ AI แปลตัวเล็ก พากย์ทันทีที่ซับขึ้น ดีเลย์น้อยแต่คำแปลด้อยกว่า"] },
+    translator: { name: "ขนาดตัวแปลภาษา",
+      what: "ตัวแปลภาษา AI ใช้หน่วยความจำการ์ดจอมาก เลือกขนาดให้พอดีกับการ์ดจอ",
+      tips: ["อัตโนมัติ: เลือกให้เองตามการ์ดจอ (แนะนำ)",
+             "ประหยัดการ์ดจอ: ใช้ ~3 GB ความเร็วเท่าเดิม คำแปลด้อยลงเล็กน้อย",
+             "เต็มขนาด: ใช้ ~8 GB คำแปลดีที่สุด ต้องมีการ์ดจอ 16 GB ขึ้นไป"],
+      note: "การ์ดจอเต็ม = ทุกอย่างช้าลงมาก จนพากย์ไม่ทันและไม่มีเสียงพากย์ / มีผลตอนเริ่มพากย์ครั้งถัดไป" },
+    optimize: { name: "ปรับให้เหมาะกับเครื่องนี้",
+      what: "โปรแกรมตรวจการ์ดจอ แรม และซีพียูของเครื่องนี้ แล้วตั้งค่าที่พากย์ได้ลื่นและทัน ทำให้เองตอนเปิดครั้งแรก",
+      note: "ถ้าปรับเองจนหนักกว่าที่แนะนำ โปรแกรมจะเตือนก่อนทุกครั้ง กดปุ่มนี้เพื่อกลับไปใช้ค่าที่แนะนำ" },
     extension: { name: "Chrome Extension",
       what: "ใช้ DubThai กับ Chrome ปกติของคุณ (ที่ล็อกอินไว้แล้ว) กดพากย์จากแผงข้างหน้าเว็บได้เลย",
       note: "ต้องเปิดโปรแกรม DubThai ไว้ด้วย" },
@@ -204,6 +213,31 @@
   }, true);
 
   window.DT_INFO = INFO;
+  // settings that cost more when turned up (true / later in the list = heavier) - same as dubthai/optimize.py
+  const HEAVY = { actor_voice: "bool", best_of: "bool", remove_voice: "bool", timbre: "bool",
+                  quality: ["fast", "high"], translator: ["4bit", "full"], voice_kind: ["edge", "f5"] };
+  const LABEL = { actor_voice: "ให้เสียงพากย์เหมือนนักแสดงพูดเอง", best_of: "สร้างเสียงหลายรอบ",
+                  remove_voice: "ลบเสียงพูดภาษาเดิมออก", timbre: "แปลงเสียง Microsoft ให้คล้ายนักแสดง",
+                  quality: "คุณภาพสูงสุด", translator: "ตัวแปลภาษาเต็มขนาด", voice_kind: "เสียงคนจริง",
+                  buffer: "เวลาเตรียมเสียงก่อนหนังเริ่ม" };
+  // -> null (fine) or the reason this change is too heavy for this PC (rec = what optimize.py recommended)
+  window.dtHeavy = (rec, key, val) => {
+    if (!rec || !rec.settings) return null;
+    if (key === "voice") { key = "voice_kind"; val = String(val || "").startsWith("f5:") ? "f5" : "edge"; }
+    if (key === "translator" && val === "auto") return null;
+    const lim = (rec.limits || {})[key];
+    const want = key === "buffer" ? rec.max_buffer : rec.settings[key];
+    if (want === undefined) return null;
+    const kind = HEAVY[key];
+    let heavy = false;
+    if (key === "buffer") heavy = Number(val || 0) > Number(want);
+    else if (kind === "bool") heavy = !!val && !want;
+    else if (Array.isArray(kind)) heavy = kind.indexOf(val) > kind.indexOf(want);
+    if (!heavy) return null;
+    const why = (lim && lim[1]) || "หนักกว่าที่แนะนำสำหรับเครื่องนี้";
+    return `"${LABEL[key] || key}" เกินค่าที่แนะนำสำหรับเครื่องนี้ (${rec.summary})\n\n${why}\n\n` +
+           "ถ้าเปลี่ยน อาจทำให้พากย์ไม่ทัน ไม่มีเสียงพากย์ ภาพกระตุก หรือเครื่องหน่วง";
+  };
   window.infoIcon = (key) => (INFO[key] ? `<i class="info" data-info="${key}">i</i>` : "");
   window.infoName = (key, fallback) => (INFO[key] ? INFO[key].name : fallback);
   // static pages: <span data-info-after="key">Label</span> -> label + (i)

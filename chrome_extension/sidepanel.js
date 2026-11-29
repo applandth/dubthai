@@ -67,6 +67,7 @@ async function init() {
   document.querySelectorAll("[data-helper]").forEach((el) => {
     el.checked = settings[el.dataset.helper] !== false;
     el.addEventListener("change", () => {
+      if (!okHeavy(el.dataset.helper, el.checked)) { el.checked = !el.checked; return; }
       settings[el.dataset.helper] = el.checked; save();
       agent("/settings", "POST", { [el.dataset.helper]: el.checked });  // applies live while dubbing
     });
@@ -77,6 +78,7 @@ async function init() {
   });
   $("actorVoice").checked = settings.actor_voice !== false;
   $("actorVoice").addEventListener("change", () => {
+    if (!okHeavy("actor_voice", $("actorVoice").checked)) { $("actorVoice").checked = !$("actorVoice").checked; return; }
     settings.actor_voice = $("actorVoice").checked; save();
     if (running) agent("/cmd", "POST", { cmd: `set actorvoice ${settings.actor_voice ? 1 : 0}` });
   });
@@ -103,6 +105,7 @@ async function init() {
   }
   $("removeVoice").checked = settings.remove_voice !== false;
   $("removeVoice").addEventListener("change", () => {
+    if (!okHeavy("remove_voice", $("removeVoice").checked)) { $("removeVoice").checked = !$("removeVoice").checked; return; }
     settings.remove_voice = $("removeVoice").checked; save();
     if (running) agent("/cmd", "POST", { cmd: `set removevoice ${settings.remove_voice ? 1 : 0}` });
   });
@@ -125,13 +128,28 @@ async function init() {
     input.addEventListener("change", () => { send(); save(); });
   });
   $("preset").addEventListener("change", () => { settings.preset = $("preset").value; fillVoices(); save(); });
-  $("buffer").addEventListener("change", () => { settings.buffer = Number($("buffer").value); save(); });
-  $("voice").addEventListener("change", () => { settings.voice = $("voice").value; save(); });
+  $("buffer").addEventListener("change", () => {
+    if (!okHeavy("buffer", Number($("buffer").value))) { $("buffer").value = String(settings.buffer); return; }
+    settings.buffer = Number($("buffer").value); save();
+  });
+  $("voice").addEventListener("change", () => {
+    if (!okHeavy("voice", $("voice").value)) { $("voice").value = settings.voice; return; }
+    settings.voice = $("voice").value; save();
+  });
   $("timbre").addEventListener("change", () => {
+    if (!okHeavy("timbre", $("timbre").checked)) { $("timbre").checked = !$("timbre").checked; return; }
     settings.timbre = $("timbre").checked; save();
     if (running) agent("/cmd", "POST", { cmd: `set timbre ${settings.timbre ? 1 : 0}` });
   });
   $("start").addEventListener("click", start);
+  $("optimize").addEventListener("click", async () => {
+    const r = await agent("/optimize", "POST", {});
+    if (r && r.ok) {
+      applyAppSettings(r.settings);
+      alert("ใช้ค่าที่แนะนำสำหรับเครื่องนี้แล้ว" + (rec ? `\n${rec.summary}` : "") +
+            "\n\nถ้าปรับให้หนักกว่านี้ จะมีหน้าต่างเตือนก่อนทุกครั้ง");
+    }
+  });
   $("stop").addEventListener("click", () => agent("/stop", "POST", {}));
   $("pause").addEventListener("click", () => agent("/cmd", "POST", { cmd: "pause" }));
   $("newTitle").addEventListener("click", () => agent("/newtitle", "POST", {}));
@@ -181,11 +199,19 @@ async function start() {
   }
 }
 
+let rec = null;  // settings recommended for this PC (from the program)
+function okHeavy(key, val) {  // a change heavier than this PC should run -> ask first
+  const why = window.dtHeavy && dtHeavy(rec, key, val);
+  return !why || confirm(why + "\n\nกด OK เพื่อเปลี่ยน, Cancel เพื่อไม่เปลี่ยน");
+}
+
 async function refresh() {
   const st = await agent("/state");
   $("offline").hidden = !!st;
   $("online").hidden = !st;
   if (!st) return;
+  rec = st.rec || rec;
+  if (rec) $("optInfo").textContent = `เครื่องนี้: ${rec.summary} (ระดับ ${rec.tier})`;
   const profiles = st.profiles || [];
   if (profiles.join() !== lastProfiles) {
     lastProfiles = profiles.join();

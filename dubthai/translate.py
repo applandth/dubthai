@@ -1,6 +1,7 @@
 """Thai <-> English translation, locally on the GPU.
   LLMTranslator: Typhoon Translate 1.5 (SCB10X, 4B, Thai<->English LLM) - understands idioms and context (default)
   Translator:    Meta NLLB-200 - smaller / faster fallback (--translator nllb)"""
+import os
 import re
 import threading
 from collections import deque
@@ -163,10 +164,31 @@ class LLMTranslator:
         self.torch, self.src, self.tgt = torch, src, tgt
         self.device = device if torch.cuda.is_available() else "cpu"
         self.tok = AutoTokenizer.from_pretrained(model)
-        dtype = torch.bfloat16 if self.device == "cuda" else torch.float32
-        self.model = AutoModelForCausalLM.from_pretrained(model, dtype=dtype).to(self.device).eval()
+        self.model = self._load(AutoModelForCausalLM, model)
         self.history = deque(maxlen=context_lines)  # previous source lines -> consistent, in-context translation
         self.lock = threading.Lock()
+
+    def _load(self, cls, model):
+        """Full size (bf16, ~8 GB) only on big graphics cards. On a 12 GB card the voice models need room too:
+        when everything did not fit, Windows moved part of it to slow shared memory and each line took over a
+        minute (no dub at all). 4-bit (~3 GB) keeps everything on the card. DUBTHAI_TRANSLATOR=full|4bit."""
+        torch = self.torch
+        if self.device != "cuda":
+            return cls.from_pretrained(model, dtype=torch.float32).eval()
+        mode = os.environ.get("DUBTHAI_TRANSLATOR", "auto")
+        total = torch.cuda.get_device_properties(0).total_memory / 2 ** 30
+        if mode == "4bit" or (mode == "auto" and total < 20):
+            try:
+                from transformers import BitsAndBytesConfig
+
+                q = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
+                                       bnb_4bit_compute_dtype=torch.bfloat16)
+                m = cls.from_pretrained(model, quantization_config=q, device_map={"": 0}).eval()
+                print(f"[init] ตัวแปลภาษาแบบประหยัดการ์ดจอ (4-bit) การ์ดจอ {total:.0f} GB", flush=True)
+                return m
+            except Exception as e:
+                print(f"[warn] โหลดตัวแปลแบบ 4-bit ไม่ได้ ({e!r}) ใช้แบบเต็มแทน", flush=True)
+        return cls.from_pretrained(model, dtype=torch.bfloat16).to(self.device).eval()
 
     def _prompt(self, text, seconds=None, previous=None, after=None):
         rules = list(RULES[self.tgt])

@@ -32,6 +32,19 @@ class ThaiSubtitle:
         self.cache[key] = arr
         return arr
 
+    def waiting_badge(self, frame_w):
+        key = ("__wait__", frame_w)
+        if key not in self.cache:
+            px = max(16, frame_w // 60)
+            t = thai_text.render_lines(["กำลังรอเสียงพากย์ให้ทัน..."], px, fill=(255, 255, 255), stroke=0,
+                                       bold=True, align="left")
+            pad = px // 2
+            img = np.zeros((t.shape[0] + 2 * pad, t.shape[1] + 2 * pad, 4), np.uint8)
+            img[:, :, 3] = 170
+            thai_text.blend(img[:, :, :3], t, pad, pad)
+            self.cache[key] = img
+        return self.cache[key]
+
     def draw(self, frame, text, top=0):
         sub = self.render(text, frame.shape[1])
         fh, fw = frame.shape[:2]
@@ -396,6 +409,8 @@ class Player:
             box = place_state.get("rect") or place_state.get("size")
             if box:  # docked / embedded: keep the picture's own aspect inside the box (never stretch)
                 disp = pad_to_aspect(disp, box[-2], box[-1])
+            if self.delay.waiting and not self.delay.paused and not buffering:
+                thai_text.blend(disp, self.subs.waiting_badge(disp.shape[1]), 16, 16)
             if self.delay.paused and not buffering:
                 h, w = disp.shape[:2]
                 cv2.rectangle(disp, (w // 2 - 70, h // 2 - 70), (w // 2 + 70, h // 2 + 70), (0, 0, 0), -1)

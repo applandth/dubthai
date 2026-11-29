@@ -15,3 +15,4 @@ samples/*
 !samples/test_th.mp4
 !samples/test_th.json
 *.log
+logs/

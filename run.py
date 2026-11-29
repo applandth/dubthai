@@ -290,8 +290,9 @@ def run_app(args, res):
     if args.buffer:  # fixed big buffer (e.g. 120 s): all processing finishes long before it is shown
         args.delay = float(args.buffer)
         args.no_auto = True
-        args.max_delay = max(args.max_delay, args.buffer + 30)
+        args.max_delay = max(args.max_delay, args.buffer + 90)  # room to wait when the dub falls behind
     delay = DelayController(initial=args.delay, auto=not args.no_auto, min_delay=args.min_delay, max_delay=args.max_delay)
+    delay.rebuffer = bool(args.buffer)
     ring = AudioRing(SR, 2, max_seconds=args.max_delay + 10)
     vbuf = VideoBuffer(max_seconds=args.max_delay + 5)
     view = View(tuple(float(v) for v in args.crop.split(",")) if args.crop else None)
@@ -712,9 +713,28 @@ def run_app(args, res):
             print(f"[status] delay={delay.current:.1f} target={delay.target:.1f} auto={int(delay.auto)} "
                   f"latency={lat if lat is None else round(lat, 1)} played={mixer.played} "
                   f"ready={mixer.played + len(mixer.pending)} started={int(view.play_start is not None)} "
-                  f"buffer_left={left:.0f} paused={int(delay.paused)} "
+                  f"buffer_left={left:.0f} paused={int(delay.paused)} waiting={int(delay.waiting)} "
                   f"video={int(bool(view.video_ok))} drm_black={int(view.drm_black)}", flush=True)
             time.sleep(2)
+
+    def catch_up_watch():
+        """Fixed buffer: a line still being voiced that would be heard late -> the picture waits for it."""
+        last_note = 0.0
+        while not state["quit"]:
+            time.sleep(0.5)
+            start = pipeline.oldest_start()
+            if start is None or (view.play_start is None and args.mode != "file"):
+                continue
+            age = time.monotonic() - start
+            before = delay.target
+            delay.need(age)
+            if delay.target > before + 1 and time.monotonic() - last_note > 10:
+                last_note = time.monotonic()
+                print(f"[wait] เสียงพากย์ช้ากว่าภาพ - รอให้ทัน (ดีเลย์ {before:.0f} -> {delay.target:.0f} วิ)",
+                      flush=True)
+
+    if delay.rebuffer:
+        threading.Thread(target=catch_up_watch, daemon=True).start()
 
     def end_all(reason):
         """The user closed one part (Chrome / the movie screen): close everything, the app window too."""

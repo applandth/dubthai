@@ -227,3 +227,10 @@ body.fs .rail { display: none !important; }
 .status-pop .kv span { white-space: nowrap; }
 .status-pop .kv b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px; }
 .status-pop .keys-list { grid-template-columns: auto 1fr; } .status-pop .keys-list b { text-align: left; max-width: none; }
+
+/* ---------- settings that fit this PC ---------- */
+.opt-card { margin-bottom: 14px; background: linear-gradient(135deg, rgba(52,211,153,.08), rgba(79,125,255,.06)); border-color: rgba(52,211,153,.25); }
+.opt-list { margin-top: 12px; grid-template-columns: repeat(auto-fill, minmax(200px, auto) minmax(90px, auto)); gap: 6px 14px; }
+.opt-list b { text-align: left; }
+.ok-text { color: var(--ok); margin-left: 6px; font-weight: 600; }
+.pop-opt { margin-top: 10px; font-size: 12.5px; padding: 7px 10px; }

@@ -29,6 +29,8 @@ DEFAULTS = {
     "pause_marks": True, "pronounce": True, "eq": True, "speakers": True, "best_of": True, "align": True,
     "lookahead": True, "buffer": 120, "fullscreen": True, "layout": "emu",
     "thai_subs": True, "hide_web_subs": False,  # yellow translated subtitle / the site's own subtitle
+    "optimized_for": "",  # the PC the settings were set up for (empty = set up on next start)
+    "translator": "auto",  # 4bit = small on the graphics card (~3 GB), full = 8 GB; auto = what fits this PC
 }
 # what the user wants, in their words -> (source, in_lang, out_lang)
 PRESETS = [
@@ -128,8 +130,57 @@ class Controller:
         from .tts import f5_voices
 
         self.f5 = f5_voices()
+        self.rec = None  # settings recommended for this PC (optimize.py)
+        self._optimize_startup()
         threading.Thread(target=self._agent_server, daemon=True).start()
         threading.Thread(target=self._checks_worker, daemon=True).start()
+
+    # ------------------------------------------------------------------ settings that fit this PC
+    def _optimize_startup(self):
+        from . import optimize
+
+        try:
+            self.hw = optimize.hardware()
+            self.rec = optimize.recommend(self.hw)
+        except Exception:
+            self.hw, self.rec = {}, None
+            return
+        if not self.s.get("optimized_for"):  # first start: set everything up for this PC
+            self.optimize(first=True)
+
+    def optimize(self, first=False):
+        """Settings that work on this PC (first start, or the 'ใช้ค่าที่แนะนำ' repair button): every sound / helper
+        setting back to its default, then what this PC can run. Kept: the site, the dubbing type, the screen
+        layout and subtitle choices."""
+        if not self.rec:
+            return {"ok": False}
+        r = dict(self.rec["settings"])
+        kind = r.pop("voice_kind", None)
+        keep = {"url", "preset", "layout", "fullscreen", "thai_subs", "hide_web_subs", "profile", "optimized_for"}
+        changes = {k: v for k, v in DEFAULTS.items() if k not in keep and k != "voice"}
+        changes.update(r)
+        cur = self.s.get("voice") or ""
+        if kind == "edge" and (cur.startswith("f5:") or not cur):
+            edge = [v["id"] for v in self.voices() if not v["id"].startswith("f5:")]
+            changes["voice"] = edge[0] if edge else ""
+        elif kind == "f5" and not cur.startswith("f5:") and self.f5:
+            changes["voice"] = ""  # first voice = a real-person voice
+        if kind != "f5":
+            changes["actor_voice"] = False
+        changes["optimized_for"] = self.rec["summary"]
+        changes["profile"] = ""  # no saved set is in use any more
+        self.update(changes)  # (while dubbing: sound settings and helpers apply at once)
+        names = {"สูงมาก": "เปิดทุกอย่าง", "สูง": "เปิดเกือบทุกอย่าง (ตัวแปลแบบประหยัดการ์ดจอ)",
+                 "กลาง": "ปิดตัวที่หนัก", "เริ่มต้น": "โหมดเบา"}
+        self.alerts.append((
+            "ปรับการตั้งค่าให้เหมาะกับเครื่องนี้แล้ว" if first else "ใช้ค่าที่แนะนำแล้ว",
+            f"เครื่องนี้: {self.rec['summary']}\nระดับเครื่อง: {self.rec['tier']} - {names.get(self.rec['tier'], '')}\n\n"
+            "ค่าทั้งหมดถูกตั้งให้พากย์ได้ลื่นและทันบนเครื่องนี้แล้ว ถ้าปรับให้หนักกว่าที่แนะนำ "
+            "(เช่น เปิดตัวช่วยที่ปิดไว้ หรือเพิ่มเวลาเตรียมเสียง) อาจทำให้พากย์ไม่ทัน ไม่มีเสียงพากย์ หรือเครื่องหน่วง "
+            "โปรแกรมจะเตือนทุกครั้งที่ปรับเกิน\n\nถ้าปรับแล้วใช้งานไม่ได้ กดปุ่ม \"ใช้ค่าที่แนะนำ\" (หน้าตั้งค่า, แผงข้างจอหนัง "
+            "หรือใน Extension) เพื่อกลับมาใช้ค่าที่ใช้งานได้"
+            + ("\n\nกำลังพากย์อยู่: เสียงพากย์และขนาดตัวแปลจะเปลี่ยนตอนเริ่มพากย์ครั้งถัดไป" if self.running() else "")))
+        return {"ok": True, "settings": self.settings()}
 
     # ------------------------------------------------------------------ settings & profiles
     def settings(self):
@@ -249,12 +300,21 @@ class Controller:
             elif mode == "app" and c["fullscreen"]:
                 args.append("--fullscreen")
             env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1", DUBTHAI_PARENT_PID=str(os.getpid()))
+            tr = c.get("translator", "auto")
+            if tr == "auto" and self.rec:
+                tr = self.rec["settings"].get("translator", "auto")
+            env["DUBTHAI_TRANSLATOR"] = tr
             self.mode = mode
             self.clean_exit, self.started_seen, self.shown_errors = False, False, set()
             self.engine, self.progress = {}, 5.0
             self.status = ("กำลังเตรียมระบบ... ครั้งแรกอาจใช้ 30-60 วินาที" if mode == "app" else
                            "กำลังเตรียมระบบ... แล้วกดเล่นวิดีโอในแท็บที่เลือกไว้")
             self.log.append("=== เริ่ม ===")
+            try:  # the whole engine output of the last run, for finding problems afterwards (logs/last_run.log)
+                os.makedirs(os.path.join(HERE, "logs"), exist_ok=True)
+                self.logfile = open(os.path.join(HERE, "logs", "last_run.log"), "w", encoding="utf-8", buffering=1)
+            except Exception:
+                self.logfile = None
             self.proc = subprocess.Popen(args, cwd=HERE, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                          stderr=subprocess.STDOUT, env=env, creationflags=NO_WINDOW)
             from . import lifecycle
@@ -312,7 +372,15 @@ class Controller:
         proc.wait()
         self._finished(proc)
 
+    logfile = None
+
     def _handle(self, line):
+        f = self.logfile
+        if f is not None and not line.startswith("[status]"):
+            try:
+                f.write(time.strftime("%H:%M:%S ") + line + "\n")
+            except Exception:
+                pass
         with self.lock:
             if line.startswith("[status]"):
                 return self._status_line(line)
@@ -365,6 +433,9 @@ class Controller:
             self.status = f"กำลังเตรียมเสียงพากย์ หนังเริ่มในอีก {f'{m} นาที ' if m else ''}{s} วินาที"
             total = max(1.0, float(kv.get("delay", "1")))
             self.progress = 100 * (1 - left / total)
+        elif kv.get("started") == "1" and kv.get("waiting") == "1":
+            self.progress = 100
+            self.status = "กำลังรอเสียงพากย์ให้ทันภาพ (ภาพหยุดรอสักครู่)"
         elif kv.get("started") == "1":
             self.progress = 100
             self.status = f"กำลังพากย์ • พากย์ไปแล้ว {kv.get('played')} ประโยค"
@@ -405,7 +476,7 @@ class Controller:
                 "paused": self.engine.get("paused") == "1", "alerts": alerts, "checks": self.checks,
                 "download": self.download, "log": log[log_from:] if log_from < len(log) else [],
                 "log_total": len(log), "f5_voices": self.f5, "settings": self.settings(),
-                "profiles": self.profiles(), "embedded": bool(getattr(self, "embedded", False)) and self.running(),
+                "profiles": self.profiles(), "rec": self.rec, "embedded": bool(getattr(self, "embedded", False)) and self.running(),
             }
 
     def shutdown(self):
@@ -551,6 +622,8 @@ class Controller:
                 elif path.startswith("/newtitle"):
                     ctl.new_title()
                     self._send({"ok": True})
+                elif path.startswith("/optimize"):
+                    self._send(ctl.optimize())
                 elif path.startswith("/settings"):
                     self._send({"ok": True, "settings": ctl.update(data)})
                 elif path.startswith("/profile/load"):

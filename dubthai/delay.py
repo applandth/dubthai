@@ -21,6 +21,10 @@ class DelayController:
         self.paused = False
         self.gaps = []  # [(src_start, src_end)] stretches of source recorded while paused -> skipped
         self._pause_src = None
+        # fixed buffer: when dubbing runs slower than the buffer, the picture waits for it (like a video site
+        # buffering) instead of skipping every line. waiting = True while it waits.
+        self.rebuffer = False
+        self.waiting = False
 
     def _clamp(self, v):
         return max(self.min_delay, min(self.max_delay, v))
@@ -31,6 +35,17 @@ class DelayController:
             self.last_latency = latency
             if self.auto:
                 self.target = self._clamp(max(self.latencies) + self.margin)
+
+    REBUFFER_MARGIN = 10.0  # s of extra buffer added each time the dub falls behind
+
+    def need(self, age):
+        """A line that started `age` s ago (source time) is still not ready: make sure the picture is far
+        enough behind to wait for it."""
+        if self.auto or not self.rebuffer:
+            return
+        with self.lock:
+            if age + 3.0 > self.target and self.target < self.max_delay:
+                self.target = self._clamp(age + self.REBUFFER_MARGIN)
 
     def adjust(self, delta):
         with self.lock:
@@ -48,6 +63,11 @@ class DelayController:
             self.current += dt
             self.target += dt
             return
+        if self.rebuffer and not self.auto and self.target - self.current > 0.3:
+            self.waiting = True  # the picture holds still until the dub has caught up
+            self.current = min(self.target, self.current + dt)
+            return
+        self.waiting = False
         diff = self.target - self.current
         m = (self.slew * 2 if abs(diff) > 1.5 else self.slew) * dt  # catch up faster when far off
         self.current += max(-m, min(m, diff))

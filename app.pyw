@@ -74,6 +74,9 @@ class Api:
     def open_folder(self, what):
         self._ctl.open_folder(what)
 
+    def optimize(self):
+        return self._ctl.optimize()
+
     def save_profile(self, name):
         return self._ctl.save_profile(name)
 

@@ -27,6 +27,7 @@
       <div class="status-line"><span class="pulse" id="popPulse"></span><span id="popStatus">พร้อม</span></div>
       <div class="bar"><div id="popProgress"></div></div>
       <div class="kv" id="popStats"></div>
+      <button class="ghost wide pop-opt" id="optimizeBtn3">🛠 ใช้งานไม่ได้? ใช้ค่าที่แนะนำ</button>
       <details class="more"><summary>ปุ่มลัดในจอหนัง</summary>
         <div class="kv keys-list">
           <span>Space</span><b>หยุด / เล่นต่อ</b><span>ดับเบิลคลิก, F</span><b>เต็มจอ</b><span>Esc</span><b>ออกจากเต็มจอ</b>
@@ -122,6 +123,7 @@
             <div class="toggles compact" data-toggles></div>
             <details class="more"><summary>ตัวช่วยให้เสียงพากย์เป็นธรรมชาติ</summary><div class="toggles compact" data-helpers></div></details>
           </div>
+          <button class="ghost wide" id="optimizeBtn2" data-info-after="optimize">🛠 ใช้งานไม่ได้? ใช้ค่าที่แนะนำ</button>
           <button class="danger wide" id="stopBtn">■ หยุดพากย์</button>
         </div>
       </div>
@@ -154,6 +156,16 @@
 
     <!-- ======================= SETTINGS ======================= -->
     <section class="view" id="view-settings">
+      <div class="card opt-card">
+        <div class="row-head">
+          <div><h3 data-info-after="optimize">ปรับให้เหมาะกับเครื่องนี้</h3>
+            <p class="muted small" style="margin:0"><span id="optSummary">กำลังตรวจเครื่อง...</span> • <span id="optTier"></span>
+              <b class="ok-text" id="optState"></b></p></div>
+          <button class="primary" id="optimizeBtn">ใช้ค่าที่แนะนำ</button>
+        </div>
+        <div class="kv opt-list" id="optList"></div>
+        <p class="muted small" style="margin:10px 0 0">ค่าที่แนะนำพากย์ได้ลื่นและทันบนเครื่องนี้ ถ้าปรับให้หนักกว่านี้ โปรแกรมจะเตือนก่อนทุกครั้ง</p>
+      </div>
       <div class="grid two">
         <div class="card">
           <h3 data-info-after="buffer">เวลาเตรียมเสียงก่อนหนังเริ่ม</h3>
@@ -168,6 +180,8 @@
         <div class="card">
           <h3 data-info-after="quality">เน้นคุณภาพ หรือเน้นเร็ว</h3>
           <div class="seg" id="qualitySeg"></div>
+          <h4 style="margin:14px 0 6px" data-info-after="translator">ขนาดตัวแปลภาษา</h4>
+          <div class="seg" id="translatorSeg"></div>
         </div>
         <div class="card">
           <h3>เครื่องมือ</h3>

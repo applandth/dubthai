@@ -34,8 +34,14 @@ class DubPipeline:
         self.matcher = matcher  # VoiceMatcher: make the dub sound like the actor of each line
         self.pool = ThreadPoolExecutor(max_workers=workers)
         self.inflight = 0
+        self._starts = {}  # lines being worked on: id -> source time they start (see oldest_start)
         self._count_lock = threading.Lock()
         self.tts_failures = 0
+
+    def oldest_start(self):
+        """Source time of the oldest line still being translated / voiced (None = nothing waiting)."""
+        with self._count_lock:
+            return min(self._starts.values()) if self._starts else None
 
     def _add_inflight(self, n):
         with self._count_lock:  # several worker threads update it
@@ -136,6 +142,8 @@ class DubPipeline:
         if sum(ch.isalnum() for ch in utt.text) < 2:  # only '(Laughter)' / '♪' etc. -> nothing to say
             return
         self._add_inflight(1)
+        with self._count_lock:
+            self._starts[id(utt)] = utt.start
         if not (self.lookahead and self.use_lookahead):
             self.pool.submit(self._process, utt, raw)
             return
@@ -183,6 +191,8 @@ class DubPipeline:
                                  f"{(u.end or u.start) - u.start:.1f}s: {u.text[:40]}")
                     self._process_one(u, nxt)
         finally:
+            with self._count_lock:
+                self._starts.pop(id(utt), None)
             self._add_inflight(-1)
 
     def _marks(self, text, utt):
