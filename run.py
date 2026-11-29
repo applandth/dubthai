@@ -196,7 +196,12 @@ def main():
     if args.list_devices:
         sources.list_devices()
         return
+    from dubthai import lifecycle
+
+    lifecycle.children_die_with_me()  # helpers / translator / our Chrome never outlive the engine
     res = {"played": 0}  # everything that must be undone on exit, whatever happens
+    lifecycle.exit_with_parent(on_exit=lambda: cleanup(res))  # the app window died -> undo + close everything
+    os.environ["DUBTHAI_PARENT_PID"] = str(os.getpid())  # our helpers watch this process in turn
     try:
         run_app(args, res)
     except KeyboardInterrupt:
@@ -249,6 +254,13 @@ def cleanup(res):
             from dubthai.audio_route import close_browser
 
             close_browser(res["launched_pid"])
+            from dubthai.lifecycle import kill_tree, pid_alive
+
+            t0 = time.monotonic()
+            while pid_alive(res["launched_pid"]) and time.monotonic() - t0 < 4:
+                time.sleep(0.1)
+            if pid_alive(res["launched_pid"]):  # a "leave this page?" dialog etc.: close it for sure
+                kill_tree(res["launched_pid"])
     except Exception:
         pass
     tr = res.get("translator")
@@ -704,6 +716,31 @@ def run_app(args, res):
                   f"video={int(bool(view.video_ok))} drm_black={int(view.drm_black)}", flush=True)
             time.sleep(2)
 
+    def end_all(reason):
+        """The user closed one part (Chrome / the movie screen): close everything, the app window too."""
+        if not state["quit"]:
+            print(f"[ui] exit-all {reason}", flush=True)
+            state["quit"] = True
+
+    def watchdog():
+        """Chrome closed -> stop at once (don't keep playing the buffered rest in the background)."""
+        import ctypes
+
+        gone = 0
+        while not state["quit"]:
+            time.sleep(0.5)
+            hwnd = getattr(res.get("src"), "hwnd", None)
+            closed = (launched_pid and not lifecycle.pid_alive(launched_pid)) or                 (hwnd and not ctypes.windll.user32.IsWindow(hwnd))
+            gone = gone + 1 if closed else 0
+            if gone >= 3:
+                end_all("browser")
+                return
+
+    from dubthai import lifecycle
+
+    if args.mode == "window" and (launched_pid or args.extension_mode):
+        threading.Thread(target=watchdog, daemon=True).start()
+
     if args.control_stdin:
         threading.Thread(target=control_loop, daemon=True).start()
         threading.Thread(target=status_loop, daemon=True).start()
@@ -739,6 +776,8 @@ def run_app(args, res):
                embed_rect=lambda: res.get("viewport"))
         res["player"] = player
         player.run(should_exit, args.snapshot_dir)
+        if not args.duration and not src.finished.is_set():
+            end_all("player")  # closed the movie screen (Q Q / X)
 
 
 if __name__ == "__main__":

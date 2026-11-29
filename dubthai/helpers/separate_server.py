@@ -13,6 +13,28 @@ import torchaudio
 from torchaudio.pipelines import HDEMUCS_HIGH_MUSDB_PLUS as BUNDLE
 
 
+def exit_with_parent():
+    """End this helper as soon as the DubThai process that started it is gone (crash / killed included)."""
+    import ctypes
+    import threading
+    import time
+
+    pid = int(os.environ.get("DUBTHAI_PARENT_PID") or 0)
+    if not pid or sys.platform != "win32":
+        return
+    k32 = ctypes.windll.kernel32
+    h = k32.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+    if not h:
+        return
+
+    def watch():
+        k32.WaitForSingleObject(h, 0xFFFFFFFF)
+        time.sleep(0.2)
+        os._exit(0)
+
+    threading.Thread(target=watch, daemon=True).start()
+
+
 def main():
     out = sys.stdout.buffer
     inp = sys.stdin.buffer
@@ -47,4 +69,5 @@ def main():
 
 
 if __name__ == "__main__":
+    exit_with_parent()
     main()

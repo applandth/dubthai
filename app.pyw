@@ -111,7 +111,14 @@ def run_modern():
     def on_closing():
         threading.Thread(target=ctl.shutdown, daemon=True).start()
 
+    def on_exit_all():  # the user closed Chrome or the movie screen: the app closes with them
+        try:
+            window.destroy()
+        except Exception:
+            pass
+
     ctl.on_fullscreen = on_movie_fullscreen
+    ctl.on_exit_all = on_exit_all
     if os.environ.get("DUBTHAI_SELFTEST"):  # developer check: open, report, close
         def selftest():
             import time

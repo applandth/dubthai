@@ -110,6 +110,20 @@ class Controller:
         self.fullscreen_wanted = None  # the movie screen asked for full screen on/off (double-click / Esc)
         self.on_fullscreen = None  # set by the window
         self.embed_hwnd = None  # set by the window: the player is placed inside it
+        self.on_exit_all = None  # set by the window: the user closed Chrome / the movie screen -> close the app
+        self.exit_all = False
+        from . import lifecycle
+
+        self.job = lifecycle.new_job()  # the engine and all it starts die with this app (even on a crash)
+        self.cleaned = threading.Event()  # leftovers from an earlier session are closed before we start
+
+        def clean():
+            try:
+                lifecycle.clean_leftovers(HERE, log=self.log.append)
+            finally:
+                self.cleaned.set()
+
+        threading.Thread(target=clean, daemon=True).start()
         self._viewport = None
         from .tts import f5_voices
 
@@ -192,6 +206,7 @@ class Controller:
 
     def start(self, mode="app"):
         """mode 'app': open our own Chrome. mode 'extension': dub the tab chosen in the user's own Chrome."""
+        self.cleaned.wait(25)
         with self.lock:
             if self.proc:
                 return {"ok": False, "message": "กำลังพากย์อยู่แล้ว"}
@@ -233,7 +248,7 @@ class Controller:
                 args += ["--embed", str(self.embed_hwnd)]
             elif mode == "app" and c["fullscreen"]:
                 args.append("--fullscreen")
-            env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
+            env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1", DUBTHAI_PARENT_PID=str(os.getpid()))
             self.mode = mode
             self.clean_exit, self.started_seen, self.shown_errors = False, False, set()
             self.engine, self.progress = {}, 5.0
@@ -242,6 +257,10 @@ class Controller:
             self.log.append("=== เริ่ม ===")
             self.proc = subprocess.Popen(args, cwd=HERE, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                          stderr=subprocess.STDOUT, env=env, creationflags=NO_WINDOW)
+            from . import lifecycle
+
+            lifecycle.assign(self.job, self.proc.pid)
+            self.exit_all = False
             threading.Thread(target=self._reader, args=(self.proc,), daemon=True).start()
             if self._viewport:
                 self.set_viewport(*self._viewport)
@@ -297,6 +316,10 @@ class Controller:
         with self.lock:
             if line.startswith("[status]"):
                 return self._status_line(line)
+            if line.startswith("[ui] exit-all"):
+                self.exit_all = True
+                self.status = "กำลังปิดโปรแกรม..."
+                return
             if line.startswith("[ui] newtitle"):
                 self.status = "เลือกเรื่องใหม่ในหน้าต่าง Chrome แล้วกดเล่น"
                 return
@@ -356,6 +379,10 @@ class Controller:
             self.proc, self.engine, self.progress = None, {}, 0.0
             if not self.clean_exit:
                 self.log.append(f"[หยุดผิดปกติ (code {code}) คืนค่าเสียง Chrome ให้แล้ว]")
+                from . import lifecycle
+
+                threading.Thread(target=lifecycle.clean_leftovers, args=(HERE, self.log.append),
+                                 daemon=True).start()  # our Chrome / helpers left behind by the crash
                 fix = ("from dubthai.audio_route import main_pids, restore_pid\n"
                        "[restore_pid(p) for p in main_pids('chrome.exe')]")
                 subprocess.run([PY, "-c", fix], cwd=HERE, capture_output=True, creationflags=NO_WINDOW)
@@ -364,6 +391,8 @@ class Controller:
                                         "คืนค่าเสียงของ Chrome ให้แล้ว ดูรายละเอียดในหน้า 'บันทึก' แล้วลองเริ่มใหม่"))
             if not self.status.startswith("✖"):
                 self.status = "หยุดแล้ว กดเริ่มดูเพื่อดูต่อ"
+            if self.exit_all and self.on_exit_all:  # closed Chrome / the movie screen: close everything
+                threading.Thread(target=self.on_exit_all, daemon=True).start()
 
     def snapshot(self, log_from=0):
         with self.lock:

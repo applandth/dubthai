@@ -51,6 +51,10 @@ def _translator_server(conn, src, tgt, model):
     import os
     import sys
 
+    from .lifecycle import exit_with_parent
+
+    exit_with_parent()  # the engine is gone -> don't keep the model on the graphics card
+
     sys.stdout = sys.stderr = open(os.devnull, "w")
     try:
         tr = LLMTranslator(src, tgt, model=model)
